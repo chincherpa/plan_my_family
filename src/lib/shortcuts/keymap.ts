@@ -22,7 +22,7 @@ export const SHORTCUT_ACTIONS = [
   { id: "goAnniversaries", label: "Jahrestage öffnen", group: "Navigation", defaultKey: "3" },
   { id: "goSettings", label: "Einstellungen öffnen", group: "Navigation", defaultKey: "4" },
   { id: "goNotes", label: "Notizen öffnen", group: "Navigation", defaultKey: "5" },
-  { id: "toggleTodos", label: "Todo-Liste ein/aus", group: "Allgemein", defaultKey: "L" },
+  { id: "goTodos", label: "Todos öffnen", group: "Navigation", defaultKey: "L" },
   { id: "toggleTheme", label: "Hell/Dunkel umschalten", group: "Allgemein", defaultKey: "Shift+D" },
   { id: "showHelp", label: "Shortcut-Übersicht", group: "Allgemein", defaultKey: "?" },
 ] as const satisfies readonly { id: string; label: string; group: ShortcutGroup; defaultKey: string }[];

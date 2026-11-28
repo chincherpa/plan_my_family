@@ -35,6 +35,22 @@ Familienmitglied, plus die Spalten „Alle" (Familienausflüge) und „Ereigniss
   (erziehungsberechtigte Mitglieder) in den Einstellungen. Die Datenbank prüft die PIN bei jedem
   Zugriff (Migration 025), nach 5 Fehlversuchen ist sie 5 Minuten gesperrt; die Seite sperrt sich
   beim Verlassen und nach 5 Minuten ohne Eingabe.
+- **Todos** — eigene Seite (`/todos`, Taste `L`), gebaut gegen den Mental Load (Migration 027):
+  - **Schnelleingabe** mit Kurzschreibweisen: `Turnbeutel packen @Lena morgen 7:30 !!` setzt
+    Bearbeiter, Frist, Uhrzeit und Priorität; `wöchentlich`/`monatlich` … macht daraus eine Wiederholung.
+  - **Prioritäten** Niedrig (Standard), Mittel, Hoch, Sehr hoch; Filter „Wichtig“.
+  - **Frist** mit optionaler Uhrzeit; erscheint im Kalender in der Spalte des Bearbeiters (sonst „Alle“),
+    Überfälliges zusätzlich rot am heutigen Tag. Ein Klick auf den Chip öffnet das Todo.
+  - **Unterpunkte** abhakbar und einzeln zuweisbar, mit Fortschritt. Sind alle erledigt, fragt die App,
+    ob das Todo selbst erledigt ist.
+  - **Termin-Verknüpfung** — Todo mit einem Kalendertermin verbinden, Frist auf Wunsch vom Termin
+    übernehmen. Im Terminformular stehen die zugehörigen Todos („Geschenk besorgen“) und lassen sich dort
+    direkt anlegen.
+  - **Wiederkehrende Todos** — beim Abhaken entsteht das nächste mit verschobener Frist und allen Unterpunkten.
+  - **„Wer trägt was?“** — offene und überfällige Todos je Person auf einen Blick, zugleich Personenfilter;
+    „Niemand“ zeigt, was noch verteilt werden kann.
+  - Gruppiert nach Überfällig / Heute / Morgen / Nächste 7 Tage / Später / Ohne Frist, mit Suche, Notizen
+    und „Erledigte löschen“. Das Dashboard zeigt die heute fälligen und überfälligen Todos zum Abhaken.
 - **Termin-Import** — Termine (auch Serien, mit Besitzer und weiteren Teilnehmern) aus einer
   CSV-Datei (Vorlage zum Download in den Einstellungen) übernehmen, siehe [docs/termin-import.md](docs/termin-import.md).
 

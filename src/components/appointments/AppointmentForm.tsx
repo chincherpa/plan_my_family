@@ -23,6 +23,7 @@ import { hexToRgba } from "@/lib/utils";
 import { buildRecurrenceRule, occurrenceDateKey } from "@/lib/utils/recurrence";
 import { Checkbox } from "@/components/ui/checkbox";
 import AppointmentTips from "./AppointmentTips";
+import LinkedTodos from "@/components/todos/LinkedTodos";
 import {
   deleteOccurrence,
   endSeriesBefore,
@@ -1200,6 +1201,14 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
               </div>
             )}
           </div>
+          )}
+
+          {existingAppt && (
+            <LinkedTodos
+              appointment={existingAppt}
+              occurrenceStart={formOccurrenceStart ?? new Date(existingAppt.start_time)}
+              onNavigate={onClose}
+            />
           )}
 
           {/* Notes */}

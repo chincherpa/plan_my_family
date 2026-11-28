@@ -2,7 +2,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useDataStore } from "@/lib/store/dataStore";
 import { useShortcutStore, registerShortcut, runShortcut } from "@/lib/store/shortcutStore";
-import { useTodoStore } from "@/lib/store/todoStore";
 import {
   eventToCombo,
   invertKeymap,
@@ -62,14 +61,11 @@ export function useShortcutListener(): void {
       if (isTypingTarget(e.target)) return;
 
       const helpOpen = useShortcutStore.getState().isHelpOpen;
-      const todosOpen = useTodoStore.getState().isSidebarOpen;
       const overlayOpen = document.querySelector(OVERLAY_SELECTOR) !== null;
       // Über offenen Ebenen nur die Taste, die genau diese Ebene wieder schließt.
       if (helpOpen) {
         if (id !== "showHelp") return;
       } else if (overlayOpen) {
-        return;
-      } else if (todosOpen && id !== "toggleTodos" && id !== "showHelp") {
         return;
       }
 

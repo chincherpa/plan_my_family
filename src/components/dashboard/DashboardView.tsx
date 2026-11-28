@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Hourglass,
   CircleHelp,
+  ListTodo,
   Repeat,
   UtensilsCrossed,
 } from "lucide-react";
@@ -36,6 +37,8 @@ import {
 import type { MealType } from "@/lib/recipes/stats";
 import type { AppointmentWithParticipants, FamilyMember } from "@/lib/supabase/types";
 import AppointmentForm from "@/components/appointments/AppointmentForm";
+import TodoMiniRow from "@/components/todos/TodoMiniRow";
+import { todosForDay } from "@/lib/todos/logic";
 import MealEditDialog from "@/components/calendar/MealEditDialog";
 import {
   ALL_COLUMN_COLOR,
@@ -64,7 +67,7 @@ function addDays(date: Date, days: number): Date {
 
 /** Dashboard (Startseite): Termine eines Tages je Familienmitglied, darunter das Essen des Tages. */
 export default function DashboardView() {
-  const { members, appointments, meals, schoolHolidays, vehicles, isLoading } = useDataStore();
+  const { members, appointments, meals, schoolHolidays, vehicles, todos, isLoading } = useDataStore();
   const { isFormOpen, openForm, closeForm } = useCalendarStore();
   const now = useNow();
   const todayMs = startOfDay(now).getTime();
@@ -87,6 +90,9 @@ export default function DashboardView() {
   const events = dayData.banner.filter((occ) => occ.appointment.is_event);
   const holidays = holidaysOn(dayKey, schoolHolidays);
   const meal = meals.find((m) => m.date === dayKey);
+  // Fällige Todos des Tages; heute auch alles Überfällige, damit nichts untergeht
+  const dayTodos = todosForDay(todos, dayKey, isToday, now);
+  const openTodoCount = todos.filter((t) => !t.is_done).length;
   const dayLabel = isToday
     ? "heute"
     : `am ${day.toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric" })}`;
@@ -294,6 +300,34 @@ export default function DashboardView() {
                 />
               ))}
           </div>
+        )}
+
+        {(dayTodos.length > 0 || (isToday && openTodoCount > 0)) && (
+          <>
+            <div className="mb-2 mt-8 flex items-center justify-between gap-2">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
+                Todos {dayLabel}
+              </h2>
+              <Link
+                href="/todos"
+                className="flex items-center gap-1 text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+              >
+                <ListTodo className="h-3.5 w-3.5" />
+                Alle Todos ({openTodoCount} offen)
+              </Link>
+            </div>
+            {dayTodos.length === 0 ? (
+              <p className="rounded-2xl border bg-[var(--card)] px-4 py-4 text-center text-sm text-[var(--muted-foreground)]">
+                Heute ist nichts fällig.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {dayTodos.map((todo) => (
+                  <TodoMiniRow key={todo.id} todo={todo} now={now} />
+                ))}
+              </div>
+            )}
+          </>
         )}
 
         <h2 className="mb-2 mt-8 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">

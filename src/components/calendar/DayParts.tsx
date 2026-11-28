@@ -1,7 +1,8 @@
 "use client";
 import { AlertTriangle, ChevronRight, CircleHelp, ListTodo, Plus, UtensilsCrossed } from "lucide-react";
 import { useDataStore } from "@/lib/store/dataStore";
-import { useTodoStore } from "@/lib/store/todoStore";
+import { useRouter } from "next/navigation";
+import { formatDueTime, priorityInfo } from "@/lib/todos/logic";
 import { formatTime, hexToRgba, localDateStr, readableTextColor } from "@/lib/utils";
 import { holidaysOn } from "@/lib/utils/schoolHolidays";
 import { todosDueByColumn } from "@/lib/utils/todoCalendar";
@@ -23,32 +24,57 @@ import {
   type DayData,
 } from "./model";
 
-/** Chips for todos due ("Endtermin") on a day, shown inside one calendar column. */
-export function TodoDueChips({ todos, color }: { todos: TodoWithItems[]; color: string }) {
-  const openSidebar = useTodoStore((s) => s.openSidebar);
+/**
+ * Chips for todos due ("Frist") on a day, shown inside one calendar column.
+ * Overdue todos (due before `dayKey`, only shown on today) are red; a chip
+ * opens the todo on the todo page.
+ */
+export function TodoDueChips({ todos, color, dayKey }: { todos: TodoWithItems[]; color: string; dayKey: string }) {
+  const router = useRouter();
   if (todos.length === 0) return null;
   return (
     <>
-      {todos.map((todo) => (
-        <button
-          key={`todo-${todo.id}`}
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            openSidebar();
-          }}
-          className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-left text-[11px] leading-tight"
-          style={{
-            backgroundColor: hexToRgba(color, 0.14),
-            color,
-            boxShadow: `inset 0 0 0 1px ${hexToRgba(color, 0.45)}`,
-          }}
-          title={`Endtermin: ${todo.title}`}
-        >
-          <ListTodo className="h-3 w-3 shrink-0" />
-          <span className="truncate font-medium">{todo.title}</span>
-        </button>
-      ))}
+      {todos.map((todo) => {
+        const overdue = todo.due_date !== null && todo.due_date < dayKey;
+        const chipColor = overdue ? "#dc2626" : color;
+        const time = todo.due_date === dayKey ? formatDueTime(todo.due_time) : null;
+        const prio = priorityInfo(todo.priority);
+        return (
+          <button
+            key={`todo-${todo.id}`}
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              router.push(`/todos?todo=${todo.id}`);
+            }}
+            className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-left text-[11px] leading-tight"
+            style={{
+              backgroundColor: hexToRgba(chipColor, 0.14),
+              color: chipColor,
+              boxShadow: `inset 0 0 0 1px ${hexToRgba(chipColor, 0.45)}`,
+            }}
+            title={[
+              overdue ? "Überfällig" : "Frist",
+              todo.title,
+              time,
+              todo.priority !== "low" && `Priorität ${prio.label}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          >
+            <ListTodo className="h-3 w-3 shrink-0" />
+            {time && <span className="shrink-0 tabular opacity-80">{time}</span>}
+            <span className="truncate font-medium">{todo.title}</span>
+            {todo.priority !== "low" && (
+              <span
+                className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full"
+                style={{ backgroundColor: prio.color }}
+                aria-label={`Priorität ${prio.label}`}
+              />
+            )}
+          </button>
+        );
+      })}
     </>
   );
 }
@@ -69,7 +95,8 @@ export function TodoDueStrip({
 }) {
   const todos = useDataStore((s) => s.todos);
   const members = useDataStore((s) => s.members);
-  const byColumn = todosDueByColumn(todos, day, members);
+  const byColumn = todosDueByColumn(todos, day, members, new Date());
+  const dayKey = localDateStr(day);
   if (byColumn.size === 0) return null;
   return (
     <div className="flex pb-1.5">
@@ -77,7 +104,7 @@ export function TodoDueStrip({
       <div className="flex flex-1 gap-1 min-w-0">
         {columns.map((col) => (
           <div key={col.id} className="flex flex-1 min-w-0 flex-col gap-0.5">
-            <TodoDueChips todos={byColumn.get(col.id) ?? []} color={col.color} />
+            <TodoDueChips todos={byColumn.get(col.id) ?? []} color={col.color} dayKey={dayKey} />
           </div>
         ))}
       </div>
@@ -295,7 +322,8 @@ export function UpcomingDay({
       cells.set(p.columnId, list);
     }
   }
-  const dueTodos = todosDueByColumn(todos, day, members);
+  const dueTodos = todosDueByColumn(todos, day, members, new Date());
+  const dayKey = localDateStr(day);
 
   return (
     <section
@@ -395,7 +423,7 @@ export function UpcomingDay({
                     </button>
                   );
                 })}
-                <TodoDueChips todos={dueTodos.get(col.id) ?? []} color={col.color} />
+                <TodoDueChips todos={dueTodos.get(col.id) ?? []} color={col.color} dayKey={dayKey} />
               </div>
             );
           })}

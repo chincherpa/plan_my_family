@@ -6,10 +6,8 @@ import { Calendar, Settings, UtensilsCrossed, ListTodo, Cake, StickyNote, Layout
 import { createClient } from "@/lib/supabase/client";
 import { useDataStore } from "@/lib/store/dataStore";
 import { useCalendarStore } from "@/lib/store/calendarStore";
-import { useTodoStore } from "@/lib/store/todoStore";
 import { cn } from "@/lib/utils";
 import ThemeToggle, { toggleTheme } from "@/components/ThemeToggle";
-import TodoSheet from "@/components/todos/TodoSheet";
 import ShortcutHelpDialog from "@/components/shortcuts/ShortcutHelpDialog";
 import VoiceAppointment from "@/components/voice/VoiceAppointment";
 import { useKeymap, useShortcut, useShortcutListener } from "@/lib/shortcuts/useShortcuts";
@@ -52,7 +50,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   } = useDataStore();
   const { setTimeRange, openForm } = useCalendarStore();
   const todos = useDataStore((s) => s.todos);
-  const { isSidebarOpen: isTodosOpen, toggleSidebar: toggleTodos } = useTodoStore();
   const openTodoCount = todos.filter((t) => !t.is_done).length;
   const loadVersion = useRef(0);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -233,7 +230,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   useShortcut("goAnniversaries", () => router.push("/anniversaries"));
   useShortcut("goNotes", () => router.push("/notes"));
   useShortcut("goSettings", () => router.push("/settings"));
-  useShortcut("toggleTodos", toggleTodos);
+  useShortcut("goTodos", () => router.push("/todos"));
   useShortcut("toggleTheme", toggleTheme);
   useShortcut("showHelp", () => setHelpOpen(!useShortcutStore.getState().isHelpOpen));
   // Außerhalb des Kalenders: dorthin wechseln, der Kalender zeigt das offene Formular.
@@ -245,6 +242,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const links: { href: string; label: string; icon: typeof Calendar; shortcut: ShortcutActionId }[] = [
     { href: "/", label: "Dashboard", icon: LayoutDashboard, shortcut: "goDashboard" },
     { href: "/calendar", label: "Kalender", icon: Calendar, shortcut: "goCalendar" },
+    { href: "/todos", label: "Todos", icon: ListTodo, shortcut: "goTodos" },
     { href: "/meals", label: "Essen", icon: UtensilsCrossed, shortcut: "goMeals" },
     { href: "/anniversaries", label: "Jahrestage", icon: Cake, shortcut: "goAnniversaries" },
     { href: "/notes", label: "Notizen", icon: StickyNote, shortcut: "goNotes" },
@@ -262,23 +260,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
     );
 
-  const todoButton = (className: string) => (
-    <button
-      type="button"
-      onClick={toggleTodos}
-      title={withShortcutHint("Todos", keymap.toggleTodos)}
-      className={cn(navItem(isTodosOpen), className)}
-    >
-      <span className="relative">
-        <ListTodo className="w-5 h-5" />
-        {openTodoCount > 0 && (
-          <span className="absolute -top-1.5 -right-2.5 flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-[10px] font-semibold tabular">
-            {openTodoCount}
-          </span>
-        )}
-      </span>
-      Todos
-    </button>
+  // Offene Todos als Zähler am Todo-Eintrag
+  const navIcon = (href: string, Icon: typeof Calendar) => (
+    <span className="relative">
+      <Icon className="w-5 h-5" />
+      {href === "/todos" && openTodoCount > 0 && (
+        <span className="absolute -top-1.5 -right-2.5 flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-[10px] font-semibold tabular">
+          {openTodoCount}
+        </span>
+      )}
+    </span>
   );
 
   return (
@@ -295,11 +286,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             title={withShortcutHint(label, keymap[shortcut])}
             className={cn(navItem(isActive(href)), "h-16 w-16")}
           >
-            <Icon className="w-5 h-5" />
+            {navIcon(href, Icon)}
             {label === "Einstellungen" ? "Setup" : label}
           </Link>
         ))}
-        {todoButton("mt-auto h-16 w-16")}
       </nav>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -316,17 +306,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <div className="grid grid-cols-7 gap-0.5 px-1 py-1.5">
             {links.map(({ href, label, icon: Icon }) => (
               <Link key={href} href={href} className={cn(navItem(isActive(href)), "h-14")}>
-                <Icon className="w-5 h-5" />
+                {navIcon(href, Icon)}
                 {label === "Einstellungen" ? "Setup" : label}
               </Link>
             ))}
-            {todoButton("h-14")}
           </div>
         </nav>
       </div>
 
       <ThemeToggle />
-      <TodoSheet />
       <ShortcutHelpDialog />
       <VoiceAppointment />
     </div>
