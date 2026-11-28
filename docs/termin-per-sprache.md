@@ -182,3 +182,20 @@ von sich aus abbricht, und Ende nach `SILENCE_TIMEOUT_MS` (6 Sekunden Stille,
 `src/lib/voice/useSpeechRecognition.ts`) oder per „Stopp“.
 Firefox hat sie nicht — dort fehlt der „Sprechen“-Knopf, das Textfeld funktioniert unverändert
 (auch mit der Diktierfunktion der Tastatur auf Handy und Tablet).
+
+## Tipps zum Termin
+
+`POST /api/appointments/tips` mit `{ "title": "Zahnarzt", "notes"?: string, "person"?: string }`
+liefert `{ "tips": ["Versichertenkarte mitnehmen", "Bonusheft einpacken"] }` – 0 bis 5 kurze
+Punkte, leer bei Terminen ohne Besonderes („Oma anrufen“). Es wird nichts gespeichert.
+
+- **Termin-Formular:** Button „✨ Tipps“ neben „Notizen“.
+- **Spracheingabe:** In der Vorschau werden Tipps automatisch geladen.
+
+In beiden Fällen hakt man an, was übernommen werden soll; „In Notizen übernehmen“ hängt die
+Punkte als `• …`-Zeilen an die Notizen an (vorhandener Text bleibt, Doppeltes fällt weg). Das
+Dashboard zeigt die Notizen beim Termin an.
+
+Code: `src/app/api/appointments/tips/route.ts`, `src/lib/appointments/tips.ts` (Säubern und
+Anhängen, getestet), `src/lib/appointments/suggestTips.ts` (Claude, `claude-haiku-5-5`),
+`src/components/appointments/AppointmentTips.tsx`.
