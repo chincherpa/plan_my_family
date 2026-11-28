@@ -50,8 +50,11 @@ export default function TodoRow({
   onOpenAppointment,
   onNotice,
   onError,
+  dragHandle,
 }: {
   todo: TodoWithItems;
+  /** Griff zum Verschieben (nur bei manueller Sortierung) */
+  dragHandle?: React.ReactNode;
   now: Date;
   expanded: boolean;
   highlighted?: boolean;
@@ -151,6 +154,11 @@ export default function TodoRow({
         }}
         className="flex cursor-pointer items-start gap-2.5 px-3 py-2.5 hover:bg-[var(--accent)]/40"
       >
+        {dragHandle && (
+          <span onClick={stop} className="-ml-1.5 pt-0.5">
+            {dragHandle}
+          </span>
+        )}
         <span onClick={stop} className="pt-0.5">
           <Checkbox checked={todo.is_done} onCheckedChange={toggleDone} aria-label={`${todo.title} abhaken`} />
         </span>

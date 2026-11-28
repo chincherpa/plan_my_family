@@ -11,6 +11,9 @@ import {
   nextDueDate,
   parseQuickAdd,
   todosForDay,
+  todoComparator,
+  movedSortOrder,
+  nextSortOrder,
 } from "./logic";
 import type { FamilyMember, TodoItem, TodoWithItems } from "@/lib/supabase/types";
 
@@ -27,6 +30,7 @@ function todo(overrides: Partial<TodoWithItems> & { id: string }): TodoWithItems
     recurrence: null,
     is_done: false,
     completed_at: null,
+    sort_order: 0,
     created_at: "2026-01-01T00:00:00Z",
     items: [],
     ...overrides,
@@ -100,7 +104,9 @@ describe("compareTodos", () => {
 });
 
 describe("groupTodos", () => {
-  it("buckets todos by urgency and drops empty groups", () => {
+  const members = [member("mama"), member("papa")];
+
+  it("buckets by due date, drops empty groups, keeps done last", () => {
     const groups = groupTodos(
       [
         todo({ id: "overdue", due_date: "2026-11-20" }),
@@ -112,17 +118,82 @@ describe("groupTodos", () => {
         todo({ id: "done1", is_done: true, completed_at: "2026-11-01T00:00:00Z" }),
         todo({ id: "done2", is_done: true, completed_at: "2026-11-20T00:00:00Z" }),
       ],
-      now
+      now,
+      { groupBy: "due", sort: "priority", members }
     );
     expect(groups.map((g) => [g.id, g.todos.map((t) => t.id)])).toEqual([
-      ["overdue", ["overdue"]],
-      ["today", ["today"]],
-      ["tomorrow", ["tomorrow"]],
-      ["week", ["week"]],
-      ["later", ["later"]],
-      ["someday", ["someday"]],
+      ["due:overdue", ["overdue"]],
+      ["due:today", ["today"]],
+      ["due:tomorrow", ["tomorrow"]],
+      ["due:week", ["week"]],
+      ["due:later", ["later"]],
+      ["due:someday", ["someday"]],
       ["done", ["done2", "done1"]],
     ]);
+  });
+
+  it("groups by priority, highest first", () => {
+    const groups = groupTodos(
+      [todo({ id: "a" }), todo({ id: "b", priority: "urgent" }), todo({ id: "c", priority: "medium" })],
+      now,
+      { groupBy: "priority", sort: "priority", members }
+    );
+    expect(groups.map((g) => g.id)).toEqual(["priority:urgent", "priority:medium", "priority:low"]);
+  });
+
+  it("groups by person in family order, unassigned last", () => {
+    const groups = groupTodos(
+      [todo({ id: "a" }), todo({ id: "b", assignee_id: "papa" }), todo({ id: "c", assignee_id: "mama" })],
+      now,
+      { groupBy: "assignee", sort: "priority", members }
+    );
+    expect(groups.map((g) => [g.id, g.todos.map((t) => t.id)])).toEqual([
+      ["assignee:mama", ["c"]],
+      ["assignee:papa", ["b"]],
+      ["assignee:none", ["a"]],
+    ]);
+  });
+
+  it("puts all open todos into one group without grouping", () => {
+    const groups = groupTodos([todo({ id: "a" }), todo({ id: "b" })], now, { groupBy: null, sort: "priority", members });
+    expect(groups.map((g) => g.id)).toEqual(["all"]);
+  });
+});
+
+describe("todoComparator", () => {
+  const members = [member("mama"), member("papa")];
+  const list = [
+    todo({ id: "a", sort_order: 3000, created_at: "2026-01-01T00:00:00Z", due_date: "2026-12-01", assignee_id: "papa" }),
+    todo({ id: "b", sort_order: 1000, created_at: "2026-01-03T00:00:00Z", assignee_id: "mama" }),
+    todo({ id: "c", sort_order: 2000, created_at: "2026-01-02T00:00:00Z", due_date: "2026-11-26" }),
+  ];
+  const ids = (sort: Parameters<typeof todoComparator>[0]) =>
+    [...list].sort(todoComparator(sort, members)).map((t) => t.id);
+
+  it("sorts manually, by due date, by creation and by person", () => {
+    expect(ids("manual")).toEqual(["b", "c", "a"]);
+    expect(ids("due")).toEqual(["c", "a", "b"]);
+    expect(ids("created")).toEqual(["b", "c", "a"]);
+    expect(ids("assignee")).toEqual(["b", "a", "c"]);
+  });
+});
+
+describe("movedSortOrder", () => {
+  const list = [{ sort_order: 1000 }, { sort_order: 2000 }, { sort_order: 3000 }];
+
+  it("lands between the new neighbours", () => {
+    expect(movedSortOrder(list, 2, 1)).toBe(1500);
+    expect(movedSortOrder(list, 0, 1)).toBe(2500);
+  });
+
+  it("steps past the ends", () => {
+    expect(movedSortOrder(list, 2, 0)).toBe(0);
+    expect(movedSortOrder(list, 0, 2)).toBe(4000);
+  });
+
+  it("gives the end of the list to new todos", () => {
+    expect(nextSortOrder(list)).toBe(4000);
+    expect(nextSortOrder([])).toBe(1000);
   });
 });
 

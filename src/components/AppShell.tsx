@@ -13,6 +13,7 @@ import VoiceAppointment from "@/components/voice/VoiceAppointment";
 import { useKeymap, useShortcut, useShortcutListener } from "@/lib/shortcuts/useShortcuts";
 import { withShortcutHint, type ShortcutActionId } from "@/lib/shortcuts/keymap";
 import { useShortcutStore } from "@/lib/store/shortcutStore";
+import { useTodoViewStore } from "@/lib/store/todoViewStore";
 import { listRecipes } from "@/lib/recipes/actions";
 import { currentNavigationType, shouldOpenDashboard } from "@/lib/startPage";
 import type {
@@ -30,6 +31,11 @@ const REFETCH_DEBOUNCE_MS = 250;
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
+
+  // Todo-Ansicht (Sortierung, Gruppierung) aus dem Browser laden — erst nach dem Mounten
+  useEffect(() => {
+    useTodoViewStore.persist.rehydrate();
+  }, []);
 
   // Beim Öffnen der App immer mit dem Dashboard starten (Neuladen bleibt auf der Seite).
   // Nur einmal pro Seitenladung — Navigation innerhalb der App bleibt unberührt.

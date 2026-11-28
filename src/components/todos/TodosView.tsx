@@ -1,6 +1,25 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronRight, Flag, ListTodo, Search, Trash2, X } from "lucide-react";
+import { ArrowUpDown, ChevronRight, Flag, GripVertical, Layers, ListTodo, Search, Trash2, X } from "lucide-react";
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { useTodoViewStore } from "@/lib/store/todoViewStore";
+import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useDataStore } from "@/lib/store/dataStore";
 import { useCalendarStore } from "@/lib/store/calendarStore";
 import { useNow } from "@/lib/useNow";
@@ -10,23 +29,29 @@ import { Button } from "@/components/ui/button";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import AppointmentForm from "@/components/appointments/AppointmentForm";
 import {
+  GROUP_OPTIONS,
+  SORT_OPTIONS,
   filterTodos,
   groupTodos,
   isOverdue,
   loadByMember,
+  movedSortOrder,
   type AssigneeFilter,
-  type TodoGroupId,
+  type TodoGroup,
+  type TodoGroupBy,
+  type TodoSort,
 } from "@/lib/todos/logic";
-import { deleteTodos } from "@/lib/todos/mutations";
+import { deleteTodos, patchTodo } from "@/lib/todos/mutations";
+import type { TodoWithItems } from "@/lib/supabase/types";
 import type { AppointmentOccurrence } from "@/lib/utils/recurrence";
 import QuickAdd from "./QuickAdd";
 import TodoRow from "./TodoRow";
 
 const NOTICE_MS = 4000;
 
-const GROUP_ACCENT: Partial<Record<TodoGroupId, string>> = {
-  overdue: "text-[var(--destructive)]",
-  today: "text-[var(--primary)]",
+const TONE_CLASS: Record<NonNullable<TodoGroup["tone"]>, string> = {
+  danger: "text-[var(--destructive)]",
+  accent: "text-[var(--primary)]",
 };
 
 /** Eigene Todo-Seite: Schnelleingabe, Lastverteilung, nach Dringlichkeit gruppierte Liste. */
@@ -57,13 +82,51 @@ export default function TodosView({ focusId }: { focusId?: string }) {
   const totalOverdue = todos.filter((t) => isOverdue(t, now)).length;
   const maxLoad = Math.max(1, ...loads.map((l) => l.open));
 
+  const { sort, groupingEnabled, groupBy, setSort, setGroupingEnabled, setGroupBy } = useTodoViewStore();
+  const manual = sort === "manual";
+
   const groups = useMemo(
-    () => groupTodos(filterTodos(todos, { assignee, search, onlyImportant }), now),
-    [todos, assignee, search, onlyImportant, now]
+    () =>
+      groupTodos(filterTodos(todos, { assignee, search, onlyImportant }), now, {
+        groupBy: groupingEnabled ? groupBy : null,
+        sort,
+        members,
+      }),
+    [todos, assignee, search, onlyImportant, now, groupingEnabled, groupBy, sort, members]
   );
   const doneGroup = groups.find((g) => g.id === "done");
   const openGroups = groups.filter((g) => g.id !== "done");
   const filtered = assignee !== null || search.trim() !== "" || onlyImportant;
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
+
+  /** Verschieben nur innerhalb einer Gruppe; nur das gezogene Todo bekommt einen neuen sort_order. */
+  async function handleDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const groupId = active.data.current?.groupId as string | undefined;
+    if (groupId !== over.data.current?.groupId) {
+      setNotice("Verschieben geht nur innerhalb einer Gruppe.");
+      return;
+    }
+    const list = openGroups.find((g) => g.id === groupId)?.todos ?? [];
+    const from = list.findIndex((t) => t.id === active.id);
+    const to = list.findIndex((t) => t.id === over.id);
+    if (from < 0 || to < 0) return;
+    const moved = list[from];
+    const sortOrder = movedSortOrder(list, from, to);
+    const { updateTodo } = useDataStore.getState();
+    updateTodo(moved.id, { sort_order: sortOrder }); // sofort sichtbar
+    try {
+      await patchTodo(moved.id, { sort_order: sortOrder });
+    } catch (e) {
+      updateTodo(moved.id, { sort_order: moved.sort_order });
+      setError((e as Error).message);
+    }
+  }
 
   function openAppointment(occ: AppointmentOccurrence) {
     openForm({ appointmentId: occ.appointment.id, occurrenceStart: occ.occurrenceStart });
@@ -184,6 +247,50 @@ export default function TodosView({ focusId }: { focusId?: string }) {
           </Button>
         </div>
 
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+          <label className="flex items-center gap-1.5 text-[var(--muted-foreground)]">
+            <ArrowUpDown className="h-3.5 w-3.5" />
+            Sortieren
+            <Select value={sort} onValueChange={(v) => setSort(v as TodoSort)}>
+              <SelectTrigger className="h-8 w-40 text-xs text-[var(--foreground)]" aria-label="Sortierung">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SORT_OPTIONS.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </label>
+          <span className="flex items-center gap-1.5 text-[var(--muted-foreground)]">
+            <Layers className="h-3.5 w-3.5" />
+            <label htmlFor="todo-grouping" className="cursor-pointer">
+              Gruppieren
+            </label>
+            <Switch id="todo-grouping" checked={groupingEnabled} onCheckedChange={setGroupingEnabled} />
+            <Select value={groupBy} onValueChange={(v) => setGroupBy(v as TodoGroupBy)} disabled={!groupingEnabled}>
+              <SelectTrigger className="h-8 w-40 text-xs text-[var(--foreground)]" aria-label="Gruppieren nach">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {GROUP_OPTIONS.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </span>
+        </div>
+        {manual && (
+          <p className="-mt-2 text-xs text-[var(--muted-foreground)]">
+            Todos am Griff <GripVertical className="inline h-3 w-3" /> ziehen, um die Reihenfolge festzulegen
+            {groupingEnabled && " (innerhalb einer Gruppe)"}.
+          </p>
+        )}
+
         {error && (
           <p
             role="alert"
@@ -202,31 +309,42 @@ export default function TodosView({ focusId }: { focusId?: string }) {
           </p>
         )}
 
-        {openGroups.map((group) => (
-          <section key={group.id} className="space-y-2">
-            <h2
-              className={cn(
-                "flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]",
-                GROUP_ACCENT[group.id]
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+          {openGroups.map((group) => (
+            <section key={group.id} className="space-y-2">
+              {group.id !== "all" && (
+                <h2
+                  className={cn(
+                    "flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]",
+                    group.tone && TONE_CLASS[group.tone]
+                  )}
+                >
+                  {group.color && (
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: group.color }} />
+                  )}
+                  {group.label}
+                  <span className="rounded-full bg-[var(--muted)] px-1.5 text-[10px] tabular text-[var(--muted-foreground)]">
+                    {group.todos.length}
+                  </span>
+                </h2>
               )}
-            >
-              {group.label}
-              <span className="rounded-full bg-[var(--muted)] px-1.5 text-[10px] tabular text-[var(--muted-foreground)]">
-                {group.todos.length}
-              </span>
-            </h2>
-            {group.todos.map((todo) => (
-              <TodoRow
-                key={todo.id}
-                todo={todo}
-                expanded={expandedId === todo.id}
-                highlighted={focusId === todo.id}
-                onToggleExpand={() => setExpandedId(expandedId === todo.id ? null : todo.id)}
-                {...rowProps}
-              />
-            ))}
-          </section>
-        ))}
+              <SortableContext items={group.todos.map((t) => t.id)} strategy={verticalListSortingStrategy}>
+                {group.todos.map((todo) => (
+                  <SortableTodo
+                    key={todo.id}
+                    todo={todo}
+                    groupId={group.id}
+                    draggable={manual}
+                    expanded={expandedId === todo.id}
+                    highlighted={focusId === todo.id}
+                    onToggleExpand={() => setExpandedId(expandedId === todo.id ? null : todo.id)}
+                    {...rowProps}
+                  />
+                ))}
+              </SortableContext>
+            </section>
+          ))}
+        </DndContext>
 
         {doneGroup && (
           <section className="space-y-2 pt-2">
@@ -338,5 +456,52 @@ function LoadChip({
         <span className="block h-full rounded-full" style={{ width: `${share * 100}%`, backgroundColor: color }} />
       </span>
     </button>
+  );
+}
+
+function SortableTodo({
+  todo,
+  groupId,
+  draggable,
+  ...rowProps
+}: {
+  todo: TodoWithItems;
+  groupId: string;
+  draggable: boolean;
+} & Omit<React.ComponentProps<typeof TodoRow>, "todo" | "dragHandle">) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: todo.id,
+    data: { groupId },
+    disabled: !draggable,
+  });
+  return (
+    <div
+      ref={setNodeRef}
+      style={{
+        transform: CSS.Translate.toString(transform),
+        transition,
+        position: "relative",
+        zIndex: isDragging ? 10 : undefined,
+        opacity: isDragging ? 0.85 : undefined,
+      }}
+    >
+      <TodoRow
+        todo={todo}
+        {...rowProps}
+        dragHandle={
+          draggable ? (
+            <button
+              type="button"
+              {...attributes}
+              {...listeners}
+              className="flex h-5 cursor-grab touch-none items-center text-[var(--muted-foreground)] active:cursor-grabbing"
+              aria-label={`„${todo.title}“ verschieben`}
+            >
+              <GripVertical className="h-4 w-4" />
+            </button>
+          ) : undefined
+        }
+      />
+    </div>
   );
 }

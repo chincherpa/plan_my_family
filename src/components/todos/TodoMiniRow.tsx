@@ -66,10 +66,12 @@ export default function TodoMiniRow({
       </Link>
       {assignee && (
         <span
-          className="h-3 w-3 shrink-0 rounded-full"
-          style={{ backgroundColor: assignee.color }}
-          title={assignee.name}
-        />
+          className="max-w-24 shrink-0 truncate rounded-full px-2 py-0.5 text-[11px] font-semibold"
+          style={{ backgroundColor: `${assignee.color}33` }}
+          title={`Zuständig: ${assignee.name}`}
+        >
+          {assignee.name}
+        </span>
       )}
     </div>
   );

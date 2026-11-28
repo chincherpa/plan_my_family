@@ -49,8 +49,12 @@ Familienmitglied, plus die Spalten „Alle" (Familienausflüge) und „Ereigniss
   - **Wiederkehrende Todos** — beim Abhaken entsteht das nächste mit verschobener Frist und allen Unterpunkten.
   - **„Wer trägt was?“** — offene und überfällige Todos je Person auf einen Blick, zugleich Personenfilter;
     „Niemand“ zeigt, was noch verteilt werden kann.
-  - Gruppiert nach Überfällig / Heute / Morgen / Nächste 7 Tage / Später / Ohne Frist, mit Suche, Notizen
-    und „Erledigte löschen“. Das Dashboard zeigt die heute fälligen und überfälligen Todos zum Abhaken.
+  - **Sortierung**: manuell per Drag & Drop (Migration 028), nach Priorität, Fälligkeit, Erstellung oder
+    zuständiger Person. **Gruppierung** abschaltbar, wählbar nach Fälligkeit (Überfällig / Heute / Morgen /
+    Nächste 7 Tage / Später / Ohne Frist), Priorität oder zuständiger Person. Die Wahl merkt sich das Gerät.
+  - Suche, Notizen und „Erledigte löschen“.
+  - **Dashboard**: fällige und überfällige Todos des Tages oder alle offenen, sortiert und gruppiert wie auf
+    der Todo-Seite, direkt abhakbar.
 - **Termin-Import** — Termine (auch Serien, mit Besitzer und weiteren Teilnehmern) aus einer
   CSV-Datei (Vorlage zum Download in den Einstellungen) übernehmen, siehe [docs/termin-import.md](docs/termin-import.md).
 

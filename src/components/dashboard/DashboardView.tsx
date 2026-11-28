@@ -38,7 +38,8 @@ import type { MealType } from "@/lib/recipes/stats";
 import type { AppointmentWithParticipants, FamilyMember } from "@/lib/supabase/types";
 import AppointmentForm from "@/components/appointments/AppointmentForm";
 import TodoMiniRow from "@/components/todos/TodoMiniRow";
-import { todosForDay } from "@/lib/todos/logic";
+import { groupTodos, todosForDay } from "@/lib/todos/logic";
+import { useTodoViewStore } from "@/lib/store/todoViewStore";
 import MealEditDialog from "@/components/calendar/MealEditDialog";
 import {
   ALL_COLUMN_COLOR,
@@ -90,9 +91,13 @@ export default function DashboardView() {
   const events = dayData.banner.filter((occ) => occ.appointment.is_event);
   const holidays = holidaysOn(dayKey, schoolHolidays);
   const meal = meals.find((m) => m.date === dayKey);
-  // Fällige Todos des Tages; heute auch alles Überfällige, damit nichts untergeht
-  const dayTodos = todosForDay(todos, dayKey, isToday, now);
-  const openTodoCount = todos.filter((t) => !t.is_done).length;
+  // Todos wie auf der Todo-Seite sortiert/gruppiert. „Fällig“: Frist an diesem Tag,
+  // heute auch alles Überfällige, damit nichts untergeht. „Alle“: alle offenen.
+  const { sort, groupingEnabled, groupBy, dashboardScope, setDashboardScope } = useTodoViewStore();
+  const openTodos = todos.filter((t) => !t.is_done);
+  const openTodoCount = openTodos.length;
+  const dayTodos = dashboardScope === "all" ? openTodos : todosForDay(todos, dayKey, isToday, now);
+  const todoGroups = groupTodos(dayTodos, now, { groupBy: groupingEnabled ? groupBy : null, sort, members });
   const dayLabel = isToday
     ? "heute"
     : `am ${day.toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric" })}`;
@@ -302,12 +307,37 @@ export default function DashboardView() {
           </div>
         )}
 
-        {(dayTodos.length > 0 || (isToday && openTodoCount > 0)) && (
+        {openTodoCount > 0 && (
           <>
-            <div className="mb-2 mt-8 flex items-center justify-between gap-2">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
-                Todos {dayLabel}
-              </h2>
+            <div className="mb-2 mt-8 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
+                  Todos {dashboardScope === "all" ? "" : dayLabel}
+                </h2>
+                <div className="flex rounded-lg border border-[var(--border)] p-0.5 text-xs" role="group" aria-label="Welche Todos">
+                  {(
+                    [
+                      ["due", "Fällig"],
+                      ["all", "Alle offenen"],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setDashboardScope(value)}
+                      aria-pressed={dashboardScope === value}
+                      className={cn(
+                        "rounded-md px-2 py-0.5 font-medium",
+                        dashboardScope === value
+                          ? "bg-[var(--accent)] text-[var(--foreground)]"
+                          : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                      )}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <Link
                 href="/todos"
                 className="flex items-center gap-1 text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
@@ -318,12 +348,32 @@ export default function DashboardView() {
             </div>
             {dayTodos.length === 0 ? (
               <p className="rounded-2xl border bg-[var(--card)] px-4 py-4 text-center text-sm text-[var(--muted-foreground)]">
-                Heute ist nichts fällig.
+                {isToday ? "Heute ist nichts fällig." : `${dayLabel[0].toUpperCase()}${dayLabel.slice(1)} ist nichts fällig.`}
               </p>
             ) : (
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {dayTodos.map((todo) => (
-                  <TodoMiniRow key={todo.id} todo={todo} now={now} />
+              <div className="space-y-3">
+                {todoGroups.map((group) => (
+                  <div key={group.id}>
+                    {group.id !== "all" && (
+                      <p
+                        className={cn(
+                          "mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)]",
+                          group.tone === "danger" && "text-[var(--destructive)]",
+                          group.tone === "accent" && "text-[var(--primary)]"
+                        )}
+                      >
+                        {group.color && (
+                          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: group.color }} />
+                        )}
+                        {group.label}
+                      </p>
+                    )}
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                      {group.todos.map((todo) => (
+                        <TodoMiniRow key={todo.id} todo={todo} now={now} />
+                      ))}
+                    </div>
+                  </div>
                 ))}
               </div>
             )}

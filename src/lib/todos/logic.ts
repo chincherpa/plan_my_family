@@ -124,26 +124,80 @@ function compareDone(a: TodoWithItems, b: TodoWithItems): number {
   return (b.completed_at ?? b.created_at).localeCompare(a.completed_at ?? a.created_at);
 }
 
-export type TodoGroupId = "overdue" | "today" | "tomorrow" | "week" | "later" | "someday" | "done";
+export type TodoSort = "manual" | "priority" | "due" | "created" | "assignee";
+export type TodoGroupBy = "due" | "priority" | "assignee";
+
+export const SORT_OPTIONS: { value: TodoSort; label: string }[] = [
+  { value: "manual", label: "Manuell (ziehen)" },
+  { value: "priority", label: "Priorität" },
+  { value: "due", label: "Fälligkeit" },
+  { value: "created", label: "Neueste zuerst" },
+  { value: "assignee", label: "Zuständige Person" },
+];
+
+export const GROUP_OPTIONS: { value: TodoGroupBy; label: string }[] = [
+  { value: "due", label: "Fälligkeit" },
+  { value: "priority", label: "Priorität" },
+  { value: "assignee", label: "Zuständige Person" },
+];
+
+function compareDue(a: TodoWithItems, b: TodoWithItems): number {
+  const da = dueAt(a)?.getTime() ?? Infinity;
+  const db = dueAt(b)?.getTime() ?? Infinity;
+  if (da !== db) return da < db ? -1 : 1;
+  return priorityRank(b.priority) - priorityRank(a.priority) || a.created_at.localeCompare(b.created_at);
+}
+
+/** Vergleichsfunktion für eine Sortierart; „Person“ folgt der Reihenfolge der Familienmitglieder. */
+export function todoComparator(
+  sort: TodoSort,
+  members: FamilyMember[]
+): (a: TodoWithItems, b: TodoWithItems) => number {
+  switch (sort) {
+    case "manual":
+      return (a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at);
+    case "due":
+      return compareDue;
+    case "created":
+      return (a, b) => b.created_at.localeCompare(a.created_at);
+    case "assignee": {
+      const rank = new Map(members.map((m, i) => [m.id, i]));
+      const of = (t: TodoWithItems) => (t.assignee_id ? rank.get(t.assignee_id) : undefined) ?? Infinity;
+      return (a, b) => {
+        const ra = of(a);
+        const rb = of(b);
+        if (ra !== rb) return ra < rb ? -1 : 1;
+        return compareDue(a, b);
+      };
+    }
+    case "priority":
+      return compareTodos;
+  }
+}
 
 export interface TodoGroup {
-  id: TodoGroupId;
+  /** z. B. "due:today", "priority:high", "assignee:<id>", "assignee:none", "all", "done" */
+  id: string;
   label: string;
+  /** Farbe der Gruppe (Person, Priorität), sonst undefined */
+  color?: string;
+  /** Hervorhebung: überfällig (rot) bzw. heute */
+  tone?: "danger" | "accent";
   todos: TodoWithItems[];
 }
 
-const GROUP_LABELS: Record<TodoGroupId, string> = {
-  overdue: "Überfällig",
-  today: "Heute",
-  tomorrow: "Morgen",
-  week: "Nächste 7 Tage",
-  later: "Später",
-  someday: "Ohne Frist",
-  done: "Erledigt",
-};
+type DueBucket = "overdue" | "today" | "tomorrow" | "week" | "later" | "someday";
 
-export function todoGroupOf(todo: TodoWithItems, now: Date): TodoGroupId {
-  if (todo.is_done) return "done";
+const DUE_BUCKETS: { id: DueBucket; label: string; tone?: TodoGroup["tone"] }[] = [
+  { id: "overdue", label: "Überfällig", tone: "danger" },
+  { id: "today", label: "Heute", tone: "accent" },
+  { id: "tomorrow", label: "Morgen" },
+  { id: "week", label: "Nächste 7 Tage" },
+  { id: "later", label: "Später" },
+  { id: "someday", label: "Ohne Frist" },
+];
+
+export function dueBucketOf(todo: TodoWithItems, now: Date): DueBucket {
   if (!todo.due_date) return "someday";
   if (isOverdue(todo, now)) return "overdue";
   const todayKey = localDateStr(now);
@@ -154,23 +208,88 @@ export function todoGroupOf(todo: TodoWithItems, now: Date): TodoGroupId {
   return "later";
 }
 
-/** Todos nach Dringlichkeit gruppiert; leere Gruppen fallen weg. */
-export function groupTodos(todos: TodoWithItems[], now: Date): TodoGroup[] {
-  const buckets = new Map<TodoGroupId, TodoWithItems[]>();
-  for (const todo of todos) {
-    const id = todoGroupOf(todo, now);
-    const list = buckets.get(id) ?? [];
-    list.push(todo);
-    buckets.set(id, list);
-  }
-  const order: TodoGroupId[] = ["overdue", "today", "tomorrow", "week", "later", "someday", "done"];
-  return order
-    .filter((id) => buckets.has(id))
-    .map((id) => ({
-      id,
-      label: GROUP_LABELS[id],
-      todos: [...buckets.get(id)!].sort(id === "done" ? compareDone : compareTodos),
+export interface GroupOptions {
+  /** null = keine Gruppierung, alle offenen Todos in einer Gruppe "all" */
+  groupBy: TodoGroupBy | null;
+  sort: TodoSort;
+  members: FamilyMember[];
+}
+
+/**
+ * Offene Todos gruppiert und innerhalb der Gruppen sortiert; leere Gruppen
+ * fallen weg. Erledigte landen immer zuletzt in "done" (zuletzt abgehakt zuerst).
+ */
+export function groupTodos(todos: TodoWithItems[], now: Date, options: GroupOptions): TodoGroup[] {
+  const { groupBy, sort, members } = options;
+  const open = todos.filter((t) => !t.is_done);
+  const done = todos.filter((t) => t.is_done).sort(compareDone);
+
+  let groups: TodoGroup[];
+  if (groupBy === "due") {
+    groups = DUE_BUCKETS.map((b) => ({
+      id: `due:${b.id}`,
+      label: b.label,
+      tone: b.tone,
+      todos: open.filter((t) => dueBucketOf(t, now) === b.id),
     }));
+  } else if (groupBy === "priority") {
+    groups = [...PRIORITIES].reverse().map((p) => ({
+      id: `priority:${p.value}`,
+      label: p.label,
+      color: p.color,
+      todos: open.filter((t) => (t.priority ?? "low") === p.value),
+    }));
+  } else if (groupBy === "assignee") {
+    const known = new Set(members.map((m) => m.id));
+    groups = [
+      ...members.map((m) => ({
+        id: `assignee:${m.id}`,
+        label: m.name,
+        color: m.color,
+        todos: open.filter((t) => t.assignee_id === m.id),
+      })),
+      {
+        id: "assignee:none",
+        label: "Niemand",
+        todos: open.filter((t) => !t.assignee_id || !known.has(t.assignee_id)),
+      },
+    ];
+  } else {
+    groups = [{ id: "all", label: "Offen", todos: open }];
+  }
+
+  const compare = todoComparator(sort, members);
+  const result = groups
+    .filter((g) => g.todos.length > 0)
+    .map((g) => ({ ...g, todos: [...g.todos].sort(compare) }));
+  if (done.length > 0) result.push({ id: "done", label: "Erledigt", todos: done });
+  return result;
+}
+
+/* ------------------------------------------------------------------ */
+/* Manuelle Reihenfolge                                                */
+/* ------------------------------------------------------------------ */
+
+const SORT_STEP = 1000;
+
+/**
+ * Neuer sort_order für ein Todo, das in der (bereits sortierten) Liste von
+ * `from` nach `to` gezogen wird: die Mitte zwischen den neuen Nachbarn, am
+ * Rand einen Schritt davor bzw. dahinter. So ändert sich nur dieses eine Todo.
+ */
+export function movedSortOrder(list: Pick<TodoWithItems, "sort_order">[], from: number, to: number): number {
+  const rest = list.filter((_, i) => i !== from);
+  const prev = rest[to - 1]?.sort_order;
+  const next = rest[to]?.sort_order;
+  if (prev !== undefined && next !== undefined) return (prev + next) / 2;
+  if (prev !== undefined) return prev + SORT_STEP;
+  if (next !== undefined) return next - SORT_STEP;
+  return list[from]?.sort_order ?? 0;
+}
+
+/** sort_order für ein neues Todo: ans Ende der manuellen Reihenfolge. */
+export function nextSortOrder(todos: Pick<TodoWithItems, "sort_order">[]): number {
+  return todos.reduce((max, t) => Math.max(max, t.sort_order ?? 0), 0) + SORT_STEP;
 }
 
 /* ------------------------------------------------------------------ */

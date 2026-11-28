@@ -229,6 +229,7 @@ export interface Database {
           recurrence: TodoRecurrence | null;
           is_done: boolean;
           completed_at: string | null;
+          sort_order: number;
           created_at: string;
         };
         Insert: {
@@ -244,6 +245,7 @@ export interface Database {
           recurrence?: TodoRecurrence | null;
           is_done?: boolean;
           completed_at?: string | null;
+          sort_order?: number;
           created_at?: string;
         };
         Update: {
@@ -259,6 +261,7 @@ export interface Database {
           recurrence?: TodoRecurrence | null;
           is_done?: boolean;
           completed_at?: string | null;
+          sort_order?: number;
           created_at?: string;
         };
         Relationships: [

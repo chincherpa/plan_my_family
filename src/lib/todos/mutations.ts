@@ -1,7 +1,7 @@
 "use client";
 import { createClient } from "@/lib/supabase/client";
 import { useDataStore } from "@/lib/store/dataStore";
-import { nextDueDate } from "./logic";
+import { nextDueDate, nextSortOrder } from "./logic";
 import type { Database, Todo, TodoItem, TodoWithItems } from "@/lib/supabase/types";
 
 /**
@@ -30,7 +30,7 @@ export async function createTodo(fields: TodoInsert, itemTitles: string[] = []):
   const family_id = familyId();
   const { data, error } = await supabase
     .from("todos")
-    .insert({ ...fields, family_id })
+    .insert({ sort_order: nextSortOrder(useDataStore.getState().todos), ...fields, family_id })
     .select()
     .single();
   if (error || !data) fail("Todo konnte nicht angelegt werden.", error);

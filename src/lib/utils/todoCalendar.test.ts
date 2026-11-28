@@ -19,6 +19,7 @@ function todo(overrides: Partial<TodoWithItems> & { id: string }): TodoWithItems
     notes: null,
     recurrence: null,
     completed_at: null,
+    sort_order: 0,
     is_done: false,
     created_at: "2026-01-01T00:00:00Z",
     items: [],
