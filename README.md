@@ -41,7 +41,7 @@ Familienmitglied, plus die Spalten „Alle" (Familienausflüge) und „Ereigniss
   - **Prioritäten** Niedrig (Standard), Mittel, Hoch, Sehr hoch; Filter „Wichtig“.
   - **Frist** mit optionaler Uhrzeit; erscheint im Kalender in der Spalte des Bearbeiters (sonst „Alle“),
     Überfälliges zusätzlich rot am heutigen Tag. Ein Klick auf den Chip öffnet das Todo.
-  - **Unterpunkte** abhakbar und einzeln zuweisbar, mit Fortschritt. Sind alle erledigt, fragt die App,
+  - **Unterpunkte** abhakbar, optional mit einem oder mehreren Bearbeitern (Migration 029), mit Fortschritt. Sind alle erledigt, fragt die App,
     ob das Todo selbst erledigt ist.
   - **Termin-Verknüpfung** — Todo mit einem Kalendertermin verbinden, Frist auf Wunsch vom Termin
     übernehmen. Im Terminformular stehen die zugehörigen Todos („Geschenk besorgen“) und lassen sich dort

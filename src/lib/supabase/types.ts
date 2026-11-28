@@ -280,7 +280,9 @@ export interface Database {
           todo_id: string;
           family_id: string;
           title: string;
+          /** @deprecated seit Migration 029, stattdessen assignee_ids */
           assignee_id: string | null;
+          assignee_ids: string[];
           is_done: boolean;
           sort_order: number;
           created_at: string;
@@ -291,6 +293,7 @@ export interface Database {
           family_id: string;
           title: string;
           assignee_id?: string | null;
+          assignee_ids?: string[];
           is_done?: boolean;
           sort_order?: number;
           created_at?: string;
@@ -301,6 +304,7 @@ export interface Database {
           family_id?: string;
           title?: string;
           assignee_id?: string | null;
+          assignee_ids?: string[];
           is_done?: boolean;
           sort_order?: number;
           created_at?: string;

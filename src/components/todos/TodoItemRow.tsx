@@ -5,7 +5,7 @@ import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { deleteTodoItem, patchTodoItem } from "@/lib/todos/mutations";
 import InlineEditText from "./InlineEditText";
-import AssigneeSelect from "./AssigneeSelect";
+import MultiAssigneeSelect from "./MultiAssigneeSelect";
 import type { TodoItem } from "@/lib/supabase/types";
 
 export default function TodoItemRow({
@@ -48,10 +48,9 @@ export default function TodoItemRow({
         onSave={(title) => run(() => patchTodoItem(todoId, item.id, { title }))}
         className="min-w-0 flex-1 text-sm"
       />
-      <AssigneeSelect
-        compact
-        value={item.assignee_id}
-        onChange={(assignee_id) => run(() => patchTodoItem(todoId, item.id, { assignee_id }))}
+      <MultiAssigneeSelect
+        value={item.assignee_ids ?? []}
+        onChange={(assignee_ids) => run(() => patchTodoItem(todoId, item.id, { assignee_ids }))}
       />
       <button
         type="button"

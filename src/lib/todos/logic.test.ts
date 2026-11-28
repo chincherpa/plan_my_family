@@ -43,6 +43,7 @@ function item(overrides: Partial<TodoItem> & { id: string }): TodoItem {
     family_id: "family-1",
     title: "Item",
     assignee_id: null,
+    assignee_ids: [],
     is_done: false,
     sort_order: 0,
     created_at: "2026-01-01T00:00:00Z",
@@ -200,7 +201,7 @@ describe("movedSortOrder", () => {
 describe("filterTodos", () => {
   const list = [
     todo({ id: "mine", assignee_id: "mama" }),
-    todo({ id: "sub", assignee_id: "papa", items: [item({ id: "i", assignee_id: "mama" })] }),
+    todo({ id: "sub", assignee_id: "papa", items: [item({ id: "i", assignee_ids: ["mama"] })] }),
     todo({ id: "nobody", title: "Geschenk kaufen", priority: "high" }),
   ];
 
@@ -232,12 +233,38 @@ describe("allItemsDone", () => {
   });
 });
 
+describe("loadByMember with several helpers", () => {
+  it("counts every helper of a sub-item, but each person once per todo", () => {
+    const loads = loadByMember(
+      [
+        todo({
+          id: "a",
+          assignee_id: "mama",
+          items: [
+            item({ id: "i1", assignee_ids: ["papa", "lena", "mama"] }),
+            item({ id: "i2", assignee_ids: ["papa"] }),
+            item({ id: "i3", assignee_ids: ["oma"], is_done: true }),
+          ],
+        }),
+      ],
+      [member("mama"), member("papa"), member("lena")],
+      now
+    );
+    expect(loads.map((l) => [l.memberId, l.open])).toEqual([
+      ["mama", 1],
+      ["papa", 1],
+      ["lena", 1],
+      [null, 0],
+    ]);
+  });
+});
+
 describe("loadByMember", () => {
   it("counts open todos and delegated sub-items per person", () => {
     const loads = loadByMember(
       [
         todo({ id: "a", assignee_id: "mama", due_date: "2026-11-01" }),
-        todo({ id: "b", assignee_id: "mama", items: [item({ id: "i", assignee_id: "papa" })] }),
+        todo({ id: "b", assignee_id: "mama", items: [item({ id: "i", assignee_ids: ["papa"] })] }),
         todo({ id: "c" }),
         todo({ id: "d", assignee_id: "papa", is_done: true }),
       ],
