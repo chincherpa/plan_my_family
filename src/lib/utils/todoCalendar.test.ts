@@ -13,6 +13,13 @@ function todo(overrides: Partial<TodoWithItems> & { id: string }): TodoWithItems
     title: "Todo",
     assignee_id: null,
     due_date: null,
+    due_time: null,
+    priority: "low",
+    appointment_id: null,
+    notes: null,
+    recurrence: null,
+    completed_at: null,
+    sort_order: 0,
     is_done: false,
     created_at: "2026-01-01T00:00:00Z",
     items: [],
@@ -73,5 +80,31 @@ describe("todosDueByColumn", () => {
       members
     );
     expect(result.size).toBe(0);
+  });
+
+  it("adds overdue todos on today, but not on other days", () => {
+    const list = [todo({ id: "late", due_date: "2026-01-10" }), todo({ id: "now", due_date: "2026-01-15" })];
+    expect(todosDueByColumn(list, day, members, day).get(ALL_COLUMN_ID)?.map((t) => t.id)).toEqual([
+      "late",
+      "now",
+    ]);
+    const tomorrow = new Date(2026, 0, 16);
+    expect(todosDueByColumn(list, tomorrow, members, day).size).toBe(0);
+    expect(todosDueByColumn(list, day, members, tomorrow).get(ALL_COLUMN_ID)?.map((t) => t.id)).toEqual(["now"]);
+  });
+
+  it("orders timed todos by time, then the rest by priority", () => {
+    const list = [
+      todo({ id: "low", due_date: "2026-01-15" }),
+      todo({ id: "urgent", due_date: "2026-01-15", priority: "urgent" }),
+      todo({ id: "at14", due_date: "2026-01-15", due_time: "14:00:00" }),
+      todo({ id: "at09", due_date: "2026-01-15", due_time: "09:30:00" }),
+    ];
+    expect(todosDueByColumn(list, day, members).get(ALL_COLUMN_ID)?.map((t) => t.id)).toEqual([
+      "at09",
+      "at14",
+      "urgent",
+      "low",
+    ]);
   });
 });

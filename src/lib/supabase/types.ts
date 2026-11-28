@@ -1,5 +1,8 @@
 export type AnniversaryKind = "birthday" | "wedding" | "relationship" | "memorial" | "other";
 
+export type TodoPriority = "low" | "medium" | "high" | "urgent";
+export type TodoRecurrence = "daily" | "weekly" | "monthly" | "yearly";
+
 export type Json = string | number | boolean | null | { [key: string]: Json } | Json[];
 
 export interface Database {
@@ -219,7 +222,14 @@ export interface Database {
           title: string;
           assignee_id: string | null;
           due_date: string | null;
+          due_time: string | null;
+          priority: TodoPriority;
+          appointment_id: string | null;
+          notes: string | null;
+          recurrence: TodoRecurrence | null;
           is_done: boolean;
+          completed_at: string | null;
+          sort_order: number;
           created_at: string;
         };
         Insert: {
@@ -228,7 +238,14 @@ export interface Database {
           title: string;
           assignee_id?: string | null;
           due_date?: string | null;
+          due_time?: string | null;
+          priority?: TodoPriority;
+          appointment_id?: string | null;
+          notes?: string | null;
+          recurrence?: TodoRecurrence | null;
           is_done?: boolean;
+          completed_at?: string | null;
+          sort_order?: number;
           created_at?: string;
         };
         Update: {
@@ -237,7 +254,14 @@ export interface Database {
           title?: string;
           assignee_id?: string | null;
           due_date?: string | null;
+          due_time?: string | null;
+          priority?: TodoPriority;
+          appointment_id?: string | null;
+          notes?: string | null;
+          recurrence?: TodoRecurrence | null;
           is_done?: boolean;
+          completed_at?: string | null;
+          sort_order?: number;
           created_at?: string;
         };
         Relationships: [
@@ -256,7 +280,9 @@ export interface Database {
           todo_id: string;
           family_id: string;
           title: string;
+          /** @deprecated seit Migration 029, stattdessen assignee_ids */
           assignee_id: string | null;
+          assignee_ids: string[];
           is_done: boolean;
           sort_order: number;
           created_at: string;
@@ -267,6 +293,7 @@ export interface Database {
           family_id: string;
           title: string;
           assignee_id?: string | null;
+          assignee_ids?: string[];
           is_done?: boolean;
           sort_order?: number;
           created_at?: string;
@@ -277,6 +304,7 @@ export interface Database {
           family_id?: string;
           title?: string;
           assignee_id?: string | null;
+          assignee_ids?: string[];
           is_done?: boolean;
           sort_order?: number;
           created_at?: string;

@@ -13,6 +13,8 @@ export default function ConfirmDialog({
   confirmLabel = "Löschen",
   cancelLabel = "Abbrechen",
   onConfirm,
+  icon,
+  confirmVariant = "destructive",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -21,13 +23,23 @@ export default function ConfirmDialog({
   confirmLabel?: string;
   cancelLabel?: string;
   onConfirm: () => void;
+  /** Symbol im Kreis; Standard ist der Papierkorb */
+  icon?: React.ReactNode;
+  /** "default" für Rückfragen, die nichts löschen */
+  confirmVariant?: "destructive" | "default";
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader className="items-center gap-3 text-center sm:items-start sm:text-left">
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--destructive)]/15 text-[var(--destructive)]">
-            <Trash2 className="h-5 w-5" />
+          <span
+            className={
+              confirmVariant === "destructive"
+                ? "flex h-10 w-10 items-center justify-center rounded-full bg-[var(--destructive)]/15 text-[var(--destructive)]"
+                : "flex h-10 w-10 items-center justify-center rounded-full bg-[var(--primary)]/15 text-[var(--primary)]"
+            }
+          >
+            {icon ?? <Trash2 className="h-5 w-5" />}
           </span>
           <DialogTitle className="leading-snug">{title}</DialogTitle>
           <DialogPrimitive.Description className="text-sm text-[var(--muted-foreground)]">
@@ -39,7 +51,7 @@ export default function ConfirmDialog({
             {cancelLabel}
           </Button>
           <Button
-            variant="destructive"
+            variant={confirmVariant}
             autoFocus
             onClick={() => {
               onOpenChange(false);
