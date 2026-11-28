@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
-import { Calendar, Settings, LogOut, UtensilsCrossed, ListTodo, Cake, StickyNote, LayoutDashboard } from "lucide-react";
+import { Calendar, Settings, UtensilsCrossed, ListTodo, Cake, StickyNote, LayoutDashboard } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useDataStore } from "@/lib/store/dataStore";
 import { useCalendarStore } from "@/lib/store/calendarStore";
@@ -222,12 +222,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, [setRecipes, setRecipesError]);
 
-  async function handleLogout() {
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    router.push("/login");
-  }
-
   // Tastatur-Shortcuts: ein Listener für die ganze App, dazu die globalen Aktionen.
   // Seiten wie der Kalender registrieren ihre eigenen Aktionen selbst.
   useShortcutListener();
@@ -305,15 +299,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             {label === "Einstellungen" ? "Setup" : label}
           </Link>
         ))}
-        {todoButton("h-16 w-16")}
-        <button
-          type="button"
-          onClick={handleLogout}
-          title="Abmelden"
-          className={cn(navItem(false), "mt-auto h-12 w-16")}
-        >
-          <LogOut className="w-5 h-5" />
-        </button>
+        {todoButton("mt-auto h-16 w-16")}
       </nav>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -327,7 +313,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Bottom bar — phone */}
         <nav className="md:hidden pb-safe shrink-0 border-t border-[var(--border)] bg-[var(--card)]">
-          <div className="grid grid-cols-8 gap-0.5 px-1 py-1.5">
+          <div className="grid grid-cols-7 gap-0.5 px-1 py-1.5">
             {links.map(({ href, label, icon: Icon }) => (
               <Link key={href} href={href} className={cn(navItem(isActive(href)), "h-14")}>
                 <Icon className="w-5 h-5" />
@@ -335,10 +321,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             ))}
             {todoButton("h-14")}
-            <button type="button" onClick={handleLogout} className={cn(navItem(false), "h-14")}>
-              <LogOut className="w-5 h-5" />
-              Abmelden
-            </button>
           </div>
         </nav>
       </div>

@@ -4,6 +4,7 @@ import CalendarDisplaySettings from "@/components/settings/CalendarDisplaySettin
 import ThemeSettings from "@/components/settings/ThemeSettings";
 import MealWeekdaySettings from "@/components/settings/MealWeekdaySettings";
 import NotesPinSettings from "@/components/settings/NotesPinSettings";
+import LogoutSettings from "@/components/settings/LogoutSettings";
 
 export default function SettingsPage() {
   return (
@@ -114,6 +115,8 @@ export default function SettingsPage() {
         </div>
         <ArrowRight className="w-4 h-4 text-[var(--muted-foreground)]" />
       </Link>
+
+      <LogoutSettings />
 
     </div>
     </div>
