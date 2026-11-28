@@ -400,13 +400,17 @@ export default function CalendarView({ initialDay }: { initialDay?: string } = {
               <Button variant="ghost" size="icon" onClick={() => showDay(addDays(heroDay, 1))} title={withShortcutHint("Nächster Tag", keymap.nextDay)}>
                 <ChevronRight className="w-5 h-5" />
               </Button>
-              <label className="relative inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg hover:bg-[var(--accent)]" title={withShortcutHint("Datum wählen", keymap.pickDate)}>
+              {/* overflow-hidden + w-full: iOS Safari dehnt ein absolut positioniertes Datumsfeld
+                  nicht per inset-0, sondern gibt ihm seine Eigenbreite — das unsichtbare Feld lag
+                  dann über dem „+ Termin“-Button und öffnete beim Tippen die Datumsauswahl. */}
+              <label className="relative inline-flex h-9 w-9 cursor-pointer items-center justify-center overflow-hidden rounded-lg hover:bg-[var(--accent)]" title={withShortcutHint("Datum wählen", keymap.pickDate)}>
                 <CalendarDays className="w-5 h-5" />
                 <input
                   ref={datePickerRef}
                   type="date"
                   value={heroKey}
-                  className="absolute inset-0 cursor-pointer opacity-0"
+                  aria-label="Datum wählen"
+                  className="absolute inset-0 h-full w-full min-w-0 cursor-pointer appearance-none opacity-0"
                   onChange={(e) => e.target.value && showDateStr(e.target.value)}
                 />
               </label>
