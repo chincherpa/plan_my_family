@@ -6,11 +6,12 @@ Familienmitglied, plus die Spalten „Alle" (Familienausflüge) und „Ereigniss
 
 Über einen gewöhnlichen Kalender hinaus:
 
-- **Startseite „Heute“** — Dashboard mit den heutigen Terminen je Familienmitglied (in dessen
+- **Dashboard (Startseite)** — Termine eines Tages je Familienmitglied (in dessen
   Farbe, Mitglieder ohne Termin werden ausgeblendet); Familientermine stehen einmal ganz vorn in der
   Karte „Alle“, mit den Teilnehmern, falls jemand ausgenommen ist. Notizen der Termine direkt darunter. Vergangene Termine sind ausgegraut und
   durchgestrichen, als **wichtig** markierte Termine rot umrahmt (Migration 026). Darunter das
-  heutige Mittag- und Abendessen.
+  Mittag- und Abendessen des Tages. Der Tag lässt sich wie im Kalender wechseln (Pfeile, „Heute“,
+  Datumsauswahl, Tasten ←/→/T/D); gestartet wird immer mit heute.
 - **Aufsichtsprüfung** — Mitglieder mit „kann nicht alleine sein" werden markiert,
   sobald kein erziehungsberechtigtes Mitglied verfügbar ist.
 - **Fahrzeugkonflikte** — Doppelbuchungen eines Fahrzeugs werden inklusive

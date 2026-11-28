@@ -33,7 +33,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
 
-  // Beim Öffnen der App immer mit „Heute“ starten (Neuladen bleibt auf der Seite).
+  // Beim Öffnen der App immer mit dem Dashboard starten (Neuladen bleibt auf der Seite).
   // Nur einmal pro Seitenladung — Navigation innerhalb der App bleibt unberührt.
   useEffect(() => {
     if (shouldOpenDashboard(currentNavigationType(), window.location.pathname)) router.replace("/");
@@ -249,7 +249,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   });
 
   const links: { href: string; label: string; icon: typeof Calendar; shortcut: ShortcutActionId }[] = [
-    { href: "/", label: "Heute", icon: LayoutDashboard, shortcut: "goDashboard" },
+    { href: "/", label: "Dashboard", icon: LayoutDashboard, shortcut: "goDashboard" },
     { href: "/calendar", label: "Kalender", icon: Calendar, shortcut: "goCalendar" },
     { href: "/meals", label: "Essen", icon: UtensilsCrossed, shortcut: "goMeals" },
     { href: "/anniversaries", label: "Jahrestage", icon: Cake, shortcut: "goAnniversaries" },

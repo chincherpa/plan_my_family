@@ -1,5 +1,5 @@
 /**
- * Die App startet immer mit der Startseite „Heute“ — auch wenn der Browser
+ * Die App startet immer mit dem Dashboard (Startseite) — auch wenn der Browser
  * ein Lesezeichen oder einen wiederhergestellten Tab auf einer anderen Seite
  * öffnet. Nur beim Neuladen (F5) bleibt man, wo man ist.
  *

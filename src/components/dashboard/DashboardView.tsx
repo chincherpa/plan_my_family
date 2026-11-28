@@ -1,7 +1,19 @@
 "use client";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowDown, Car, CalendarDays, Hourglass, CircleHelp, Repeat, UtensilsCrossed } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowDown,
+  Car,
+  CalendarDays,
+  CalendarRange,
+  ChevronLeft,
+  ChevronRight,
+  Hourglass,
+  CircleHelp,
+  Repeat,
+  UtensilsCrossed,
+} from "lucide-react";
 import { useDataStore } from "@/lib/store/dataStore";
 import { useCalendarStore } from "@/lib/store/calendarStore";
 import { expandAppointments, type AppointmentOccurrence } from "@/lib/utils/recurrence";
@@ -9,6 +21,9 @@ import { holidaysOn } from "@/lib/utils/schoolHolidays";
 import { anniversaryBadge } from "@/lib/anniversaries";
 import { cn, formatTime, getISOWeek, hexToRgba, localDateStr, readableTextColor, startOfDay } from "@/lib/utils";
 import { useNow } from "@/lib/useNow";
+import { Button } from "@/components/ui/button";
+import { useKeymap, useShortcut } from "@/lib/shortcuts/useShortcuts";
+import { withShortcutHint } from "@/lib/shortcuts/keymap";
 import {
   appointmentsByMember,
   familyParticipants,
@@ -47,25 +62,62 @@ function addDays(date: Date, days: number): Date {
   return d;
 }
 
-/** Startseite: heutige Termine je Familienmitglied, darunter das Essen des Tages. */
+/** Dashboard (Startseite): Termine eines Tages je Familienmitglied, darunter das Essen des Tages. */
 export default function DashboardView() {
   const { members, appointments, meals, schoolHolidays, vehicles, isLoading } = useDataStore();
   const { isFormOpen, openForm, closeForm } = useCalendarStore();
   const now = useNow();
   const todayMs = startOfDay(now).getTime();
   const today = useMemo(() => new Date(todayMs), [todayMs]);
-  const todayKey = localDateStr(today);
   const [mealEdit, setMealEdit] = useState<MealType | null>(null);
+  // Gewählter Tag; null = heute (folgt dann auch Mitternacht)
+  const [pickedDay, setPickedDay] = useState<Date | null>(null);
+  const day = pickedDay ?? today;
+  const isToday = day.getTime() === today.getTime();
+  const dayKey = localDateStr(day);
+  const datePickerRef = useRef<HTMLInputElement>(null);
+  const keymap = useKeymap();
 
   const dayData = useMemo(() => {
-    const occurrences = expandAppointments(appointments, addDays(today, -1), addDays(today, 2), schoolHolidays);
-    return buildDayData(today, occurrences, []);
-  }, [appointments, schoolHolidays, today]);
+    const occurrences = expandAppointments(appointments, addDays(day, -1), addDays(day, 2), schoolHolidays);
+    return buildDayData(day, occurrences, []);
+  }, [appointments, schoolHolidays, day]);
 
   const byMember = useMemo(() => appointmentsByMember(dayData, members), [dayData, members]);
   const events = dayData.banner.filter((occ) => occ.appointment.is_event);
-  const holidays = holidaysOn(todayKey, schoolHolidays);
-  const meal = meals.find((m) => m.date === todayKey);
+  const holidays = holidaysOn(dayKey, schoolHolidays);
+  const meal = meals.find((m) => m.date === dayKey);
+  const dayLabel = isToday
+    ? "heute"
+    : `am ${day.toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric" })}`;
+
+  function showDay(d: Date) {
+    const start = startOfDay(d);
+    setPickedDay(start.getTime() === today.getTime() ? null : start);
+  }
+
+  function showDateStr(dateStr: string) {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    showDay(new Date(y, m - 1, d));
+  }
+
+  function openDatePicker() {
+    const input = datePickerRef.current;
+    if (!input) return;
+    try {
+      input.showPicker();
+    } catch {
+      // showPicker fehlt in älteren Browsern — dann wenigstens fokussieren
+      input.focus();
+    }
+  }
+
+  // Tag wechseln wie im Kalender
+  useShortcut("today", () => showDay(today));
+  useShortcut("prevDay", () => showDay(addDays(day, -1)));
+  useShortcut("nextDay", () => showDay(addDays(day, 1)));
+  useShortcut("pickDate", openDatePicker);
+  useShortcut("editMeal", () => setMealEdit("lunch"));
 
   function ownerColor(occ: AppointmentOccurrence): string {
     const appt = occ.appointment;
@@ -93,25 +145,71 @@ export default function DashboardView() {
         <header className="flex items-center gap-2 pr-11">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-[var(--muted-foreground)]">
-              {today.toLocaleDateString("de-DE", { weekday: "long" })}
-              <span className="normal-case tracking-normal">· KW {getISOWeek(today)}</span>
+              {day.toLocaleDateString("de-DE", { weekday: "long" })}
+              <span className="normal-case tracking-normal">· KW {getISOWeek(day)}</span>
             </div>
             <h1 className="truncate text-2xl sm:text-3xl font-bold tracking-tight">
-              {today.toLocaleDateString("de-DE", { day: "numeric", month: "long" })}
-              <span
-                suppressHydrationWarning
-                className="ml-3 text-lg sm:text-xl font-medium text-[var(--muted-foreground)] tabular"
-              >
-                {formatTime(now)}
-              </span>
+              {day.toLocaleDateString("de-DE", { day: "numeric", month: "long" })}
+              {isToday && (
+                <span
+                  suppressHydrationWarning
+                  className="ml-3 text-lg sm:text-xl font-medium text-[var(--muted-foreground)] tabular"
+                >
+                  {formatTime(now)}
+                </span>
+              )}
             </h1>
           </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => showDay(addDays(day, -1))}
+              title={withShortcutHint("Vorheriger Tag", keymap.prevDay)}
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </Button>
+            {!isToday && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => showDay(today)}
+                title={withShortcutHint("Zu heute springen", keymap.today)}
+              >
+                Heute
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => showDay(addDays(day, 1))}
+              title={withShortcutHint("Nächster Tag", keymap.nextDay)}
+            >
+              <ChevronRight className="h-5 w-5" />
+            </Button>
+            <label
+              className="relative inline-flex h-9 w-9 cursor-pointer items-center justify-center overflow-hidden rounded-lg hover:bg-[var(--accent)]"
+              title={withShortcutHint("Datum wählen", keymap.pickDate)}
+            >
+              <CalendarDays className="h-5 w-5" />
+              <input
+                ref={datePickerRef}
+                type="date"
+                value={dayKey}
+                aria-label="Datum wählen"
+                className="absolute inset-0 h-full w-full min-w-0 cursor-pointer appearance-none opacity-0"
+                onChange={(e) => e.target.value && showDateStr(e.target.value)}
+              />
+            </label>
+          </div>
+          {/* Kalender öffnet sich auf dem gewählten Tag */}
           <Link
-            href="/calendar"
-            className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium hover:bg-[var(--accent)]"
+            href={isToday ? "/calendar" : `/calendar?day=${dayKey}`}
+            title="Im Kalender öffnen"
+            className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium hover:bg-[var(--accent)] sm:flex"
           >
-            <CalendarDays className="h-4 w-4" />
-            <span className="hidden sm:inline">Kalender</span>
+            <CalendarRange className="h-4 w-4" />
+            Kalender
           </Link>
         </header>
 
@@ -153,7 +251,7 @@ export default function DashboardView() {
         )}
 
         <h2 className="mb-2 mt-6 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
-          Termine heute
+          Termine {dayLabel}
         </h2>
         {members.length === 0 ? (
           <p className="text-sm text-[var(--muted-foreground)]">
@@ -161,7 +259,7 @@ export default function DashboardView() {
           </p>
         ) : byMember.family.length === 0 && byMember.members.every(({ entries }) => entries.length === 0) ? (
           <p className="rounded-2xl border bg-[var(--card)] px-4 py-6 text-center text-sm text-[var(--muted-foreground)]">
-            Heute stehen keine Termine an.
+            {isToday ? "Heute stehen keine Termine an." : `${dayLabel[0].toUpperCase()}${dayLabel.slice(1)} stehen keine Termine an.`}
           </p>
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -172,13 +270,14 @@ export default function DashboardView() {
                 color={ALL_COLUMN_COLOR}
                 entries={byMember.family}
                 now={now}
+                showCountdown={isToday}
                 colorOf={ownerColor}
                 vehicleOf={(id) => vehicles.find((v) => v.id === id)}
                 participantsOf={(appt) => familyParticipants(appt, members)}
                 onOpen={open}
               />
             )}
-            {/* Mitglieder ohne Termin heute werden ausgeblendet */}
+            {/* Mitglieder ohne Termin an dem Tag werden ausgeblendet */}
             {byMember.members
               .filter(({ entries }) => entries.length > 0)
               .map(({ member, entries }) => (
@@ -188,6 +287,7 @@ export default function DashboardView() {
                   color={member.color}
                   entries={entries}
                   now={now}
+                showCountdown={isToday}
                   colorOf={ownerColor}
                   vehicleOf={(id) => vehicles.find((v) => v.id === id)}
                   onOpen={open}
@@ -197,7 +297,7 @@ export default function DashboardView() {
         )}
 
         <h2 className="mb-2 mt-8 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
-          Essen heute
+          Essen {dayLabel}
         </h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {MEAL_SLOTS.map(({ type, label, emoji }) => {
@@ -231,7 +331,7 @@ export default function DashboardView() {
 
       {isFormOpen && <AppointmentForm onClose={closeForm} />}
       {mealEdit && (
-        <MealEditDialog date={todayKey} meal={meal ?? null} initialType={mealEdit} onClose={() => setMealEdit(null)} />
+        <MealEditDialog date={dayKey} meal={meal ?? null} initialType={mealEdit} onClose={() => setMealEdit(null)} />
       )}
     </div>
   );
@@ -243,6 +343,7 @@ function DayCard({
   color: cardColor,
   entries,
   now,
+  showCountdown,
   colorOf,
   vehicleOf,
   participantsOf,
@@ -252,6 +353,8 @@ function DayCard({
   color: string;
   entries: DashboardEntry[];
   now: Date;
+  /** Countdowns only make sense for today */
+  showCountdown: boolean;
   colorOf: (occ: AppointmentOccurrence) => string;
   vehicleOf: (id: string) => { icon_emoji: string; name: string } | undefined;
   /** Only for "Alle": the participants when not everyone takes part, else null */
@@ -283,7 +386,7 @@ function DayCard({
           const notes = appt.notes?.trim();
           const participants = participantsOf?.(appt) ?? null;
           // Ganztägige Termine haben keine Startzeit, auf die man warten könnte
-          const countdown = appt.is_all_day ? null : formatCountdown(occ.occurrenceStart, now);
+          const countdown = appt.is_all_day || !showCountdown ? null : formatCountdown(occ.occurrenceStart, now);
           // Mit Anfahrt zusätzlich die Zeit bis zur Abfahrt — entfällt, sobald man losgefahren ist
           const departure =
             countdown && appt.travel_before_min > 0 ? formatCountdown(occ.travelStart, now) : null;
