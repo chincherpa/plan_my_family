@@ -22,6 +22,7 @@ import type { AppointmentWithParticipants } from "@/lib/supabase/types";
 import { hexToRgba } from "@/lib/utils";
 import { buildRecurrenceRule, occurrenceDateKey } from "@/lib/utils/recurrence";
 import { Checkbox } from "@/components/ui/checkbox";
+import AppointmentTips from "./AppointmentTips";
 import {
   deleteOccurrence,
   endSeriesBefore,
@@ -1203,7 +1204,15 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
 
           {/* Notes */}
           <div className="space-y-1.5">
-            <Label>Notizen</Label>
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <Label>Notizen</Label>
+              <AppointmentTips
+                title={title}
+                notes={notes}
+                person={isAllFamily ? null : members.find((m) => m.id === ownerId)?.name}
+                onApply={setNotes}
+              />
+            </div>
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}

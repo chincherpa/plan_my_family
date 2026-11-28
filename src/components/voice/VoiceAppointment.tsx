@@ -11,6 +11,7 @@ import { useSpeechRecognition } from "@/lib/voice/useSpeechRecognition";
 import { describeQuery, runVoiceQuery, spokenAnswer, type QueryHit } from "@/lib/voice/queryAppointments";
 import { useSpeechSynthesis } from "@/lib/voice/useSpeechSynthesis";
 import { Checkbox } from "@/components/ui/checkbox";
+import AppointmentTips from "@/components/appointments/AppointmentTips";
 import type { VoiceQuery } from "@/lib/voice/appointmentFromText";
 import { ANNIVERSARY_KINDS, formatDaysUntil } from "@/lib/anniversaries";
 import { formatTime } from "@/lib/utils";
@@ -379,8 +380,20 @@ export default function VoiceAppointment() {
                   <User className="h-4 w-4 shrink-0 text-[var(--muted-foreground)]" />
                   {preview?.extracted.person ?? "Alle"}
                 </p>
-                {appt.notes && <p className="text-sm text-[var(--muted-foreground)]">{appt.notes}</p>}
+                {appt.notes && <p className="whitespace-pre-line text-sm text-[var(--muted-foreground)]">{appt.notes}</p>}
               </div>
+              {preview && (
+                <AppointmentTips
+                  key={`${appt.title}-${appt.start_time}`}
+                  auto
+                  title={appt.title}
+                  notes={appt.notes ?? ""}
+                  person={preview.extracted.person}
+                  onApply={(notes) =>
+                    setPreview((p) => p && { ...p, appointment: { ...p.appointment, notes: notes || null } })
+                  }
+                />
+              )}
               {preview?.warnings.map((w) => (
                 <p key={w} className="rounded-md bg-[var(--accent)] px-3 py-2 text-sm">
                   {w}
