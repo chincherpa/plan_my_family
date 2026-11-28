@@ -25,7 +25,13 @@ function familyId(): string {
   return family.id;
 }
 
-export async function createTodo(fields: TodoInsert, itemTitles: string[] = []): Promise<TodoWithItems> {
+/** Unterpunkte, die mit einem neuen Todo angelegt werden (z. B. bei Wiederholung kopiert). */
+export interface NewTodoItem {
+  title: string;
+  assignee_ids?: string[];
+}
+
+export async function createTodo(fields: TodoInsert, newItems: NewTodoItem[] = []): Promise<TodoWithItems> {
   const supabase = createClient();
   const family_id = familyId();
   const { data, error } = await supabase
@@ -36,10 +42,18 @@ export async function createTodo(fields: TodoInsert, itemTitles: string[] = []):
   if (error || !data) fail("Todo konnte nicht angelegt werden.", error);
 
   let items: TodoItem[] = [];
-  if (itemTitles.length > 0) {
+  if (newItems.length > 0) {
     const { data: itemData, error: itemError } = await supabase
       .from("todo_items")
-      .insert(itemTitles.map((title, i) => ({ todo_id: data.id, family_id, title, sort_order: i })))
+      .insert(
+        newItems.map((item, i) => ({
+          todo_id: data.id,
+          family_id,
+          title: item.title,
+          assignee_ids: item.assignee_ids ?? [],
+          sort_order: i,
+        }))
+      )
       .select();
     if (itemError) console.error("Unterpunkte konnten nicht übernommen werden.", itemError);
     items = ((itemData ?? []) as TodoItem[]).sort((a, b) => a.sort_order - b.sort_order);
@@ -60,7 +74,7 @@ export async function patchTodo(id: string, updates: TodoUpdate): Promise<void> 
 /**
  * Hakt ein Todo ab oder öffnet es wieder. Bei einer Wiederholung entsteht beim
  * Abhaken das nächste Todo (gleiche Unterpunkte, alle offen, Frist eine
- * Periode weiter); die Wiederholung wandert dorthin, damit erneutes Öffnen und
+ * Periode weiter, Bearbeiter bleiben); die Wiederholung wandert dorthin, damit erneutes Öffnen und
  * Abhaken keine doppelte Folge-Aufgabe erzeugt.
  */
 export async function setTodoDone(todo: TodoWithItems, done: boolean): Promise<TodoWithItems | null> {
@@ -84,7 +98,9 @@ export async function setTodoDone(todo: TodoWithItems, done: boolean): Promise<T
       due_date: nextDueDate(todo.due_date, todo.recurrence, new Date()),
       due_time: todo.due_time,
     },
-    [...todo.items].sort((a, b) => a.sort_order - b.sort_order).map((i) => i.title)
+    [...todo.items]
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map((i) => ({ title: i.title, assignee_ids: i.assignee_ids ?? [] }))
   );
 }
 

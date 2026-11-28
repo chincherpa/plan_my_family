@@ -314,7 +314,7 @@ export function matchesAssignee(todo: TodoWithItems, assignee: AssigneeFilter): 
   if (assignee === "none") return todo.assignee_id === null;
   return (
     todo.assignee_id === assignee ||
-    todo.items.some((i) => i.assignee_id === assignee && !i.is_done)
+    todo.items.some((i) => !i.is_done && (i.assignee_ids ?? []).includes(assignee))
   );
 }
 
@@ -358,8 +358,8 @@ export interface MemberLoad {
 
 /**
  * Offene Todos je Person — wer trägt gerade wie viel? Gezählt werden Todos
- * nach Bearbeiter sowie offene Unterpunkte, die jemand anderem als dem
- * Bearbeiter des Todos zugewiesen sind.
+ * nach Bearbeiter sowie Personen, die an offenen Unterpunkten mitarbeiten
+ * (ohne den Bearbeiter des Todos selbst, je Todo einmal).
  */
 export function loadByMember(todos: TodoWithItems[], members: FamilyMember[], now: Date): MemberLoad[] {
   const known = new Set(members.map((m) => m.id));
@@ -375,10 +375,13 @@ export function loadByMember(todos: TodoWithItems[], members: FamilyMember[], no
     if (todo.is_done) continue;
     const overdue = isOverdue(todo, now);
     bump(todo.assignee_id, overdue);
+    // Eine Person zählt pro Todo höchstens einmal zusätzlich, auch wenn sie mehrere Unterpunkte hat
+    const helpers = new Set<string>();
     for (const item of todo.items) {
-      if (item.is_done || !item.assignee_id || item.assignee_id === todo.assignee_id) continue;
-      bump(item.assignee_id, overdue);
+      if (item.is_done) continue;
+      for (const id of item.assignee_ids ?? []) if (id !== todo.assignee_id) helpers.add(id);
     }
+    helpers.forEach((id) => bump(id, overdue));
   }
   return [
     ...members.map((m) => loads.get(m.id) ?? { memberId: m.id, open: 0, overdue: 0 }),
