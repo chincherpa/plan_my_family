@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
+import LinkifiedText from "@/components/ui/linkified-text";
 import {
   PRIORITIES,
   RECURRENCES,
@@ -71,6 +72,8 @@ export default function TodoRow({
   // Entwurf nur während der Bearbeitung; sonst zeigt das Feld den gespeicherten Stand (auch per Realtime)
   const [notesDraft, setNotesDraft] = useState<string | null>(null);
   const notes = notesDraft ?? todo.notes ?? "";
+  // Gespeicherte Notizen werden als Text mit klickbaren Links angezeigt; Klick daneben öffnet den Editor
+  const [editingNotes, setEditingNotes] = useState(false);
   const rowRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -410,19 +413,40 @@ export default function TodoRow({
 
           <div>
             <FieldLabel>Notizen</FieldLabel>
-            <textarea
-              value={notes}
-              onChange={(e) => setNotesDraft(e.target.value)}
-              onBlur={() => {
-                if (notesDraft === null) return;
-                const value = notesDraft.trim() ? notesDraft : null;
-                if (value !== (todo.notes ?? null)) run(() => patchTodo(todo.id, { notes: value })).then(() => setNotesDraft(null));
-                else setNotesDraft(null);
-              }}
-              placeholder="Telefonnummer, Größe, Link, Absprache …"
-              rows={2}
-              className="w-full resize-y rounded-md border border-[var(--input)] bg-transparent px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
-            />
+            {notes.trim() && !editingNotes && notesDraft === null ? (
+              <div
+                role="button"
+                tabIndex={0}
+                title="Zum Bearbeiten klicken"
+                onClick={() => setEditingNotes(true)}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setEditingNotes(true);
+                  }
+                }}
+                className="min-h-[3.25rem] w-full cursor-text whitespace-pre-wrap break-words rounded-md border border-[var(--input)] px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
+              >
+                <LinkifiedText text={notes} />
+              </div>
+            ) : (
+              <textarea
+                autoFocus={editingNotes}
+                value={notes}
+                onChange={(e) => setNotesDraft(e.target.value)}
+                onBlur={() => {
+                  setEditingNotes(false);
+                  if (notesDraft === null) return;
+                  const value = notesDraft.trim() ? notesDraft : null;
+                  if (value !== (todo.notes ?? null)) run(() => patchTodo(todo.id, { notes: value })).then(() => setNotesDraft(null));
+                  else setNotesDraft(null);
+                }}
+                placeholder="Telefonnummer, Größe, Link, Absprache …"
+                rows={2}
+                className="w-full resize-y rounded-md border border-[var(--input)] bg-transparent px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
+              />
+            )}
           </div>
 
           <div className="flex items-center justify-between gap-2 pt-1">
