@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import AppShell from "@/components/AppShell";
+import { START_PAGE_SCRIPT } from "@/lib/startPage";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
@@ -10,5 +11,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   if (!user) redirect("/login");
 
-  return <AppShell>{children}</AppShell>;
+  return (
+    <>
+      {/* Vor allem anderen: beim App-Start sofort zum Dashboard, ohne die angefragte Seite kurz zu zeigen */}
+      <script dangerouslySetInnerHTML={{ __html: START_PAGE_SCRIPT }} />
+      <AppShell>{children}</AppShell>
+    </>
+  );
 }

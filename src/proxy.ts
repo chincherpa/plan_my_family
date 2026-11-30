@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseConfig } from "@/lib/supabase/env";
+import { isAppLaunchRequest } from "@/lib/startPage";
 
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
@@ -46,6 +47,18 @@ export async function proxy(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/";
     return NextResponse.redirect(url);
+  }
+
+  // App-Start auf einer Unterseite (Lesezeichen, Homescreen-Icon): gleich zum
+  // Dashboard, statt erst die Unterseite zu rendern.
+  if (user && !isApi && isAppLaunchRequest(request.headers, request.nextUrl.pathname)) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/";
+    url.search = "";
+    const redirect = NextResponse.redirect(url);
+    // Von Supabase aufgefrischte Sitzungs-Cookies nicht verlieren
+    supabaseResponse.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+    return redirect;
   }
 
   return supabaseResponse;

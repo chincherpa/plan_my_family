@@ -15,7 +15,6 @@ import { withShortcutHint, type ShortcutActionId } from "@/lib/shortcuts/keymap"
 import { useShortcutStore } from "@/lib/store/shortcutStore";
 import { useTodoViewStore } from "@/lib/store/todoViewStore";
 import { listRecipes } from "@/lib/recipes/actions";
-import { currentNavigationType, shouldOpenDashboard } from "@/lib/startPage";
 import type {
   AppointmentWithParticipants,
   FamilyMember,
@@ -37,11 +36,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     useTodoViewStore.persist.rehydrate();
   }, []);
 
-  // Beim Öffnen der App immer mit dem Dashboard starten (Neuladen bleibt auf der Seite).
-  // Nur einmal pro Seitenladung — Navigation innerhalb der App bleibt unberührt.
-  useEffect(() => {
-    if (shouldOpenDashboard(currentNavigationType(), window.location.pathname)) router.replace("/");
-  }, [router]);
   const {
     setFamily,
     setMembers,
