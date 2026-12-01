@@ -10,9 +10,12 @@ interface TodoViewState {
   sort: TodoSort;
   groupingEnabled: boolean;
   groupBy: TodoGroupBy;
+  /** Konfetti beim Abhaken eines Todos */
+  confettiEnabled: boolean;
   setSort: (sort: TodoSort) => void;
   setGroupingEnabled: (enabled: boolean) => void;
   setGroupBy: (groupBy: TodoGroupBy) => void;
+  setConfettiEnabled: (enabled: boolean) => void;
 }
 
 /** localStorage kann fehlen oder werfen (privater Modus, gesperrte Website-Daten). */
@@ -46,14 +49,21 @@ export const useTodoViewStore = create<TodoViewState>()(
       sort: "priority",
       groupingEnabled: true,
       groupBy: "due",
+      confettiEnabled: true,
       setSort: (sort) => set({ sort }),
       setGroupingEnabled: (groupingEnabled) => set({ groupingEnabled }),
       setGroupBy: (groupBy) => set({ groupBy }),
+      setConfettiEnabled: (confettiEnabled) => set({ confettiEnabled }),
     }),
     {
       name: "todo-view",
       storage: safeStorage,
-      partialize: ({ sort, groupingEnabled, groupBy }) => ({ sort, groupingEnabled, groupBy }),
+      partialize: ({ sort, groupingEnabled, groupBy, confettiEnabled }) => ({
+        sort,
+        groupingEnabled,
+        groupBy,
+        confettiEnabled,
+      }),
       // Erst nach dem Mounten laden, sonst weicht das erste Rendern vom Server ab
       skipHydration: true,
     }

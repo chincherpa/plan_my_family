@@ -2,6 +2,7 @@
 import { createClient } from "@/lib/supabase/client";
 import { useDataStore } from "@/lib/store/dataStore";
 import { nextDueDate, nextSortOrder } from "./logic";
+import { celebrate } from "./celebrate";
 import type { Database, Todo, TodoItem, TodoWithItems } from "@/lib/supabase/types";
 
 /**
@@ -87,6 +88,7 @@ export async function setTodoDone(todo: TodoWithItems, done: boolean): Promise<T
     completed_at: new Date().toISOString(),
     ...(todo.recurrence ? { recurrence: null } : {}),
   });
+  celebrate();
   if (!todo.recurrence) return null;
   return createTodo(
     {
