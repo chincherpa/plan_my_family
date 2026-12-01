@@ -32,6 +32,27 @@ begin
   end if;
 end $$;
 
+-- Cron-Job und Vault-Einträge der E-Mail-Variante (von Hand im SQL-Editor
+-- angelegt, siehe frühere docs/abfahrt-emails.md). Nur wenn vorhanden; ohne
+-- pg_cron bzw. Vault (lokales Supabase) wird der Schritt übersprungen.
+do $$
+begin
+  if to_regclass('cron.job') is not null then
+    perform cron.unschedule(jobid) from cron.job where jobname = 'departure-emails';
+  end if;
+exception when others then
+  raise notice 'Cron-Job departure-emails nicht entfernt: %', sqlerrm;
+end $$;
+
+do $$
+begin
+  if to_regclass('vault.secrets') is not null then
+    delete from vault.secrets where name in ('departure_email_url', 'departure_email_cron_secret');
+  end if;
+exception when others then
+  raise notice 'Vault-Einträge der E-Mail-Variante nicht entfernt: %', sqlerrm;
+end $$;
+
 drop function if exists resend_api_key_status();
 drop function if exists resend_set_api_key(text);
 drop table if exists departure_email_log;

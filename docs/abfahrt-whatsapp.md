@@ -85,12 +85,9 @@ verschickt und können sich verzögern.
    (erwartet: `200 {"sent":0,"failed":0,"skipped":0,...}`). Abschalten:
    `select cron.unschedule('departure-notifications');`
 
-   **Umstieg von der E-Mail-Variante:** alten Job und Vault-Einträge ersetzen:
-
-   ```sql
-   select cron.unschedule('departure-emails');
-   delete from vault.secrets where name in ('departure_email_url', 'departure_email_cron_secret');
-   ```
+   **Umstieg von der E-Mail-Variante:** Migration 031 entfernt den alten Cron-Job
+   `departure-emails` und die Vault-Einträge `departure_email_url` / `departure_email_cron_secret`
+   automatisch (falls vorhanden). Danach nur den neuen Job wie oben anlegen.
 
 ## Route
 
