@@ -11,6 +11,18 @@ const TIMEOUT_MS = 10_000;
  */
 export const DEFAULT_EMAIL_FROM = "Familienplaner <onboarding@resend.dev>";
 
+/**
+ * Wirksamer API-Key: der in den Einstellungen hinterlegte (family_secrets),
+ * sonst RESEND_API_KEY aus der Server-Umgebung (Vercel).
+ */
+export function resolveResendApiKey(storedKey: string | null | undefined): string | null {
+  return storedKey?.trim() || process.env.RESEND_API_KEY?.trim() || null;
+}
+
+export function hasEnvResendApiKey(): boolean {
+  return !!process.env.RESEND_API_KEY?.trim();
+}
+
 export interface OutgoingEmail {
   from: string;
   to: string;

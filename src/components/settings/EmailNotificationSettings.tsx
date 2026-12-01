@@ -16,9 +16,11 @@ type Message = { kind: "error" | "success"; text: string } | null;
  * E-Mail-Erinnerung „5 Min. vor Abfahrt“ (Migration 031): Resend-API-Key,
  * Absender und Vorbelegung des Häkchens im Terminformular. Der Key wird nur
  * geschrieben, nie zurückgelesen — angezeigt werden die letzten 4 Zeichen.
- * Die Empfänger-Adressen stehen bei den Familienmitgliedern.
+ * Alternativ (oder als Rückfall) RESEND_API_KEY in der Vercel-Umgebung; ein
+ * hier hinterlegter Key hat Vorrang. Die Empfänger-Adressen stehen bei den
+ * Familienmitgliedern.
  */
-export default function EmailNotificationSettings() {
+export default function EmailNotificationSettings({ envApiKeyConfigured = false }: { envApiKeyConfigured?: boolean }) {
   const { family, setFamily, members } = useDataStore();
   const [status, setStatus] = useState<KeyStatus | null>(null);
   const [apiKey, setApiKey] = useState("");
@@ -156,7 +158,9 @@ export default function EmailNotificationSettings() {
             id="resend-api-key"
             type="password"
             autoComplete="off"
-            placeholder={status?.configured ? `hinterlegt (…${status.hint})` : "re_…"}
+            placeholder={
+              status?.configured ? `hinterlegt (…${status.hint})` : envApiKeyConfigured ? "aus Vercel-Umgebung" : "re_…"
+            }
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
           />
@@ -173,8 +177,12 @@ export default function EmailNotificationSettings() {
           {status === null
             ? "…"
             : status.configured
-              ? `Ein Key ist hinterlegt (endet auf ${status.hint}). Er wird nicht wieder angezeigt.`
-              : "Noch kein Key hinterlegt — ohne Key werden keine E-Mails verschickt."}
+              ? `Ein Key ist hinterlegt (endet auf ${status.hint}). Er wird nicht wieder angezeigt.${
+                  envApiKeyConfigured ? " Er hat Vorrang vor RESEND_API_KEY aus Vercel." : ""
+                }`
+              : envApiKeyConfigured
+                ? "Verwendet RESEND_API_KEY aus der Vercel-Umgebung. Ein hier eingetragener Key hätte Vorrang."
+                : "Noch kein Key hinterlegt — hier eintragen oder RESEND_API_KEY in Vercel setzen."}
         </p>
       </form>
 
@@ -216,7 +224,7 @@ export default function EmailNotificationSettings() {
         <Button
           type="button"
           variant="outline"
-          disabled={busy || !testTarget || !status?.configured}
+          disabled={busy || !testTarget || !(status?.configured || envApiKeyConfigured)}
           onClick={sendTest}
         >
           Test-Mail senden

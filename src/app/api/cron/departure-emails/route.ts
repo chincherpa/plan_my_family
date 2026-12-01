@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { AppointmentWithParticipants } from "@/lib/supabase/types";
 import { departureEmail, dueDepartureReminders } from "@/lib/notifications/departure";
-import { DEFAULT_EMAIL_FROM, sendEmail } from "@/lib/notifications/resend";
+import { DEFAULT_EMAIL_FROM, resolveResendApiKey, sendEmail } from "@/lib/notifications/resend";
 import { APP_TIME_ZONE } from "@/lib/voice/appointmentFromText";
 
 /**
@@ -62,14 +62,14 @@ async function run() {
 
   const [{ data: families, error: famError }, { data: secrets, error: secError }] = await Promise.all([
     admin.from("families").select("id, email_from"),
-    admin.from("family_secrets").select("family_id, resend_api_key").not("resend_api_key", "is", null),
+    admin.from("family_secrets").select("family_id, resend_api_key"),
   ]);
   if (famError || secError) throw famError ?? secError;
 
-  for (const secret of secrets ?? []) {
-    const apiKey = secret.resend_api_key;
-    const family = families?.find((f) => f.id === secret.family_id);
-    if (!apiKey || !family) continue;
+  for (const family of families ?? []) {
+    // Key aus den Einstellungen, sonst RESEND_API_KEY aus der Vercel-Umgebung
+    const apiKey = resolveResendApiKey(secrets?.find((s) => s.family_id === family.id)?.resend_api_key);
+    if (!apiKey) continue;
 
     const [appointments, membersRes, vehiclesRes, holidaysRes] = await Promise.all([
       loadAppointments(admin, family.id),

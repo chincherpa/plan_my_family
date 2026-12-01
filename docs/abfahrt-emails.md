@@ -18,7 +18,9 @@ ausgewählten Mitglieder) 5 Minuten vor der Abfahrt eine E-Mail über [Resend](h
 - **Einstellungen → E-Mail vor Abfahrt**
   - *Bei neuen Terminen vorausgewählt* — Vorbelegung des Häkchens (`families.departure_email_default`).
   - *Resend-API-Key* — wird in `family_secrets` gespeichert (RLS ohne Policies) und nie wieder an
-    den Browser ausgeliefert; angezeigt werden nur die letzten 4 Zeichen.
+    den Browser ausgeliefert; angezeigt werden nur die letzten 4 Zeichen. Alternativ
+    `RESEND_API_KEY` in Vercel setzen (siehe unten). Ist beides gesetzt, gilt der Key aus den
+    Einstellungen; die Einstellungen zeigen an, ob der Vercel-Key verwendet wird.
   - *Absender* — z. B. `Familienplaner <planer@deine-domain.de>`. Die Domain muss bei Resend
     verifiziert sein. Leer bedeutet `onboarding@resend.dev`; damit stellt Resend nur an die
     Adresse des eigenen Resend-Kontos zu.
@@ -34,6 +36,7 @@ ausgewählten Mitglieder) 5 Minuten vor der Abfahrt eine E-Mail über [Resend](h
    | --- | --- |
    | `SUPABASE_SECRET_KEY` | Supabase → Project Settings → API Keys → Secret Key (`sb_secret_…`) |
    | `CRON_SECRET` | beliebige lange Zufallszeichenkette, z. B. `openssl rand -hex 32` |
+   | `RESEND_API_KEY` | optional: Resend → API Keys (`re_…`, Berechtigung „Sending access“ genügt); entfällt, wenn der Key in den Einstellungen steht |
 
    Der Secret Key wird nur in den Routen `/api/cron/departure-emails` und
    `/api/notifications/test-email` verwendet (`src/lib/supabase/admin.ts`).

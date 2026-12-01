@@ -6,6 +6,7 @@ import MealWeekdaySettings from "@/components/settings/MealWeekdaySettings";
 import NotesPinSettings from "@/components/settings/NotesPinSettings";
 import TodoSettings from "@/components/settings/TodoSettings";
 import EmailNotificationSettings from "@/components/settings/EmailNotificationSettings";
+import { hasEnvResendApiKey } from "@/lib/notifications/resend";
 import LogoutSettings from "@/components/settings/LogoutSettings";
 
 export default function SettingsPage() {
@@ -98,7 +99,7 @@ export default function SettingsPage() {
         <ArrowRight className="w-4 h-4 text-[var(--muted-foreground)]" />
       </Link>
 
-      <EmailNotificationSettings />
+      <EmailNotificationSettings envApiKeyConfigured={hasEnvResendApiKey()} />
 
       <TodoSettings />
 

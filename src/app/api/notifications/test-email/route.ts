@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { DEFAULT_EMAIL_FROM, sendEmail } from "@/lib/notifications/resend";
+import { DEFAULT_EMAIL_FROM, resolveResendApiKey, sendEmail } from "@/lib/notifications/resend";
 
 /**
  * POST /api/notifications/test-email
@@ -46,19 +46,21 @@ export async function POST(request: NextRequest) {
 
   const { data: family } = await supabase.from("families").select("email_from").eq("id", member.family_id).single();
 
-  let apiKey: string | null = null;
+  let storedKey: string | null = null;
   try {
     const { data } = await createAdminClient()
       .from("family_secrets")
       .select("resend_api_key")
       .eq("family_id", member.family_id)
       .maybeSingle();
-    apiKey = data?.resend_api_key ?? null;
+    storedKey = data?.resend_api_key ?? null;
   } catch (e) {
     console.error(e);
     return error(500, "not_configured", "Server nicht konfiguriert: SUPABASE_SECRET_KEY fehlt.");
   }
-  if (!apiKey) return error(409, "no_api_key", "Es ist noch kein Resend-API-Key hinterlegt.");
+  // Key aus den Einstellungen, sonst RESEND_API_KEY aus der Vercel-Umgebung
+  const apiKey = resolveResendApiKey(storedKey);
+  if (!apiKey) return error(409, "no_api_key", "Kein Resend-API-Key: weder in den Einstellungen noch als RESEND_API_KEY in Vercel.");
 
   const sent = await sendEmail(apiKey, {
     from: family?.email_from?.trim() || DEFAULT_EMAIL_FROM,
