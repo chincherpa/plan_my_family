@@ -326,6 +326,39 @@ export interface Database {
           },
         ];
       };
+      notes: {
+        Row: {
+          id: string;
+          family_id: string;
+          title: string;
+          body: string;
+          is_important: boolean;
+          is_private: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          family_id: string;
+          title?: string;
+          body?: string;
+          is_important?: boolean;
+          is_private?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          family_id?: string;
+          title?: string;
+          body?: string;
+          is_important?: boolean;
+          is_private?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       school_holidays: {
         Row: {
           id: string;
@@ -467,18 +500,10 @@ export type Todo = Database["public"]["Tables"]["todos"]["Row"];
 export type TodoItem = Database["public"]["Tables"]["todo_items"]["Row"];
 
 /**
- * Notiz aus dem PIN-geschützten Bereich. Keine Tabelle in `Tables`, weil
- * `notes` nur über die RPCs notes_* erreichbar ist (Migration 025).
+ * Notiz. Öffentliche (is_private = false) liegen direkt in der Tabelle `notes`,
+ * private sind nur über die RPCs notes_* erreichbar (Migrationen 025/030).
  */
-export interface Note {
-  id: string;
-  family_id: string;
-  title: string;
-  body: string;
-  is_important: boolean;
-  created_at: string;
-  updated_at: string;
-}
+export type Note = Database["public"]["Tables"]["notes"]["Row"];
 
 /** Appointment enriched with participants */
 export interface AppointmentWithParticipants extends Appointment {

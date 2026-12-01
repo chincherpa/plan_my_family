@@ -16,6 +16,7 @@ function note(id: string, updated_at: string, is_important = false, title = id, 
     title,
     body,
     is_important,
+    is_private: false,
     created_at: "2026-01-01T00:00:00Z",
     updated_at,
   };

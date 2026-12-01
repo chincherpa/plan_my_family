@@ -64,3 +64,66 @@ export function changeNotesPin(currentPin: string, newPin: string) {
     (p) => p.ok
   );
 }
+
+// --- Öffentliche Notizen (ganze Familie): direkter Tabellenzugriff, RLS
+// beschränkt auf is_private = false (Migration 030). ---
+
+type NoteInput = { title: string; body: string; is_important: boolean };
+
+async function publicCall<T>(
+  run: (supabase: ReturnType<typeof createClient>) => PromiseLike<{ data: unknown; error: unknown }>,
+  emptyIs: NotesErrorCode = "unknown"
+): Promise<NotesResult<T>> {
+  try {
+    const { data, error } = await run(createClient());
+    if (error) {
+      console.error("Notizen-Abfrage fehlgeschlagen", error);
+      return { error: "unknown" };
+    }
+    if (data === null || data === undefined) return { error: emptyIs };
+    return { data: data as T };
+  } catch (error) {
+    console.error("Notizen-Abfrage fehlgeschlagen", error);
+    return { error: "unknown" };
+  }
+}
+
+export function listPublicNotes() {
+  return publicCall<Note[]>((s) => s.from("notes").select("*").eq("is_private", false));
+}
+
+export function savePublicNote(familyId: string, note: NoteInput, noteId: string | null) {
+  if (noteId === null) {
+    return publicCall<Note>((s) =>
+      s
+        .from("notes")
+        .insert({ family_id: familyId, ...note, is_private: false })
+        .select()
+        .single()
+    );
+  }
+  return publicCall<Note>(
+    (s) =>
+      s
+        .from("notes")
+        .update({ ...note, updated_at: new Date().toISOString() })
+        .eq("id", noteId)
+        .select()
+        .maybeSingle(),
+    "not_found"
+  );
+}
+
+export function setPublicNoteImportant(noteId: string, important: boolean) {
+  return publicCall<Note>(
+    (s) => s.from("notes").update({ is_important: important }).eq("id", noteId).select().maybeSingle(),
+    "not_found"
+  );
+}
+
+export function deletePublicNote(noteId: string) {
+  return publicCall<true>(async (s) => {
+    const { error } = await s.from("notes").delete().eq("id", noteId);
+    return { data: true, error };
+  });
+}
