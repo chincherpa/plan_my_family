@@ -56,7 +56,9 @@ Familienmitglied, plus die Spalten „Alle" (Familienausflüge) und „Ereigniss
   - **Dashboard**: fällige und überfällige Todos des Tages oder alle offenen, sortiert und gruppiert wie auf
     der Todo-Seite, direkt abhakbar.
 - **Termin-Import** — Termine (auch Serien, mit Besitzer und weiteren Teilnehmern) aus einer
-  CSV-Datei (Vorlage zum Download in den Einstellungen) übernehmen, siehe [docs/termin-import.md](docs/termin-import.md).
+  CSV-Datei (Vorlage zum Download in den Einstellungen) übernehmen, oder aus einem **iCal-Link** bzw. einer
+  `.ics`-Datei (z. B. Abfallkalender); vor dem Import zeigt eine Vorschau alle Termine zur Bestätigung,
+  siehe [docs/termin-import.md](docs/termin-import.md).
 
 ## Stack
 

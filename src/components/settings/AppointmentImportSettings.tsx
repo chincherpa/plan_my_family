@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Check, ChevronLeft, Copy, Download, FileUp, Repeat, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronLeft, Copy, Download, FileUp, Link2, Loader2, Repeat, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useDataStore } from "@/lib/store/dataStore";
 import {
@@ -18,12 +18,15 @@ import {
   type ResolvedEntry,
 } from "@/lib/import/appointmentImport";
 import { buildTemplateCsv } from "@/lib/import/exampleFile";
+import { looksLikeIcal, parseIcal, withTarget, type IcalTarget } from "@/lib/import/ical";
 import { saveResolvedEntries, type ImportOutcome } from "@/lib/import/saveImport";
 import type { FamilyMember } from "@/lib/supabase/types";
 import { formatDate, formatTime, localDateStr } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 type Phase = "pick" | "review" | "importing" | "done";
+type Source = "csv" | "ical";
 
 /** Wert der Auswahlliste für „bewusst nicht übernehmen“. */
 const IGNORE = "__ignore__";
@@ -110,7 +113,13 @@ export default function AppointmentImportSettings() {
 
   const [phase, setPhase] = useState<Phase>("pick");
   const [fileName, setFileName] = useState("");
-  const [entries, setEntries] = useState<ImportEntry[]>([]);
+  const [source, setSource] = useState<Source>("csv");
+  /** Rohe Einträge aus der Datei; bei iCal kommt die Zuordnung (`icalTarget`) erst danach dazu. */
+  const [rawItems, setRawItems] = useState<unknown[]>([]);
+  const [icalTarget, setIcalTarget] = useState<IcalTarget>({ kind: "everyone" });
+  const [skipPast, setSkipPast] = useState(true);
+  const [icalUrl, setIcalUrl] = useState("");
+  const [loadingUrl, setLoadingUrl] = useState(false);
   const [fileErrors, setFileErrors] = useState<string[]>([]);
   const [personMap, setPersonMap] = useState<NameMap>({});
   const [vehicleMap, setVehicleMap] = useState<NameMap>({});
@@ -120,6 +129,19 @@ export default function AppointmentImportSettings() {
   const [outcome, setOutcome] = useState<ImportOutcome | null>(null);
   const [importedCount, setImportedCount] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const allEntries = useMemo(
+    () => normalizeAll(source === "ical" ? withTarget(rawItems, icalTarget) : rawItems),
+    [source, rawItems, icalTarget]
+  );
+  // Abfuhr- und Vereinskalender enthalten oft das ganze Jahr — Vergangenes braucht niemand.
+  const entries = useMemo(() => {
+    if (source !== "ical" || !skipPast) return allEntries;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return allEntries.filter((e) => e.recurrence || isNaN(e.end.getTime()) || e.end >= today);
+  }, [source, skipPast, allEntries]);
+  const pastCount = allEntries.length - entries.length;
 
   const resolved = useMemo(
     () =>
@@ -153,7 +175,8 @@ export default function AppointmentImportSettings() {
   function reset() {
     setPhase("pick");
     setFileName("");
-    setEntries([]);
+    setSource("csv");
+    setRawItems([]);
     setFileErrors([]);
     setPersonMap({});
     setVehicleMap({});
@@ -175,16 +198,47 @@ export default function AppointmentImportSettings() {
       setFileErrors(["Die Datei konnte nicht gelesen werden."]);
       return;
     }
-    const parsed = parseImportCsv(text);
+    loadText(text, file.name);
+  }
+
+  /** CSV oder iCal (am Inhalt erkannt) → Vorschau. */
+  function loadText(text: string, name: string) {
+    const ical = looksLikeIcal(text);
+    const parsed = ical ? parseIcal(text) : parseImportCsv(text);
     if (parsed.fileErrors.length > 0) {
       setFileErrors(parsed.fileErrors);
       return;
     }
-    setEntries(normalizeAll(parsed.items));
+    setSource(ical ? "ical" : "csv");
+    setRawItems(parsed.items);
     setPersonMap({});
     setVehicleMap({});
-    setFileName(file.name);
+    setImportDuplicates(new Set());
+    setFileName(name);
     setPhase("review");
+  }
+
+  async function handleUrl() {
+    if (!icalUrl.trim()) return;
+    setFileErrors([]);
+    setLoadingUrl(true);
+    try {
+      const response = await fetch("/api/import/ical", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: icalUrl.trim() }),
+      });
+      const body = (await response.json().catch(() => null)) as { text?: string; message?: string } | null;
+      if (!response.ok || typeof body?.text !== "string") {
+        setFileErrors([body?.message ?? "Der Kalender konnte nicht geladen werden."]);
+        return;
+      }
+      loadText(body.text, icalUrl.trim());
+    } catch {
+      setFileErrors(["Der Kalender konnte nicht geladen werden (keine Verbindung?)."]);
+    } finally {
+      setLoadingUrl(false);
+    }
   }
 
   function toggleDuplicate(index: number, allow: boolean) {
@@ -279,7 +333,7 @@ export default function AppointmentImportSettings() {
               <input
                 ref={inputRef}
                 type="file"
-                accept=".csv,text/csv"
+                accept=".csv,text/csv,.ics,text/calendar"
                 className="hidden"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
@@ -287,6 +341,36 @@ export default function AppointmentImportSettings() {
                   if (file) void handleFile(file);
                 }}
               />
+              <form
+                className="space-y-2 border-t border-[var(--border)] pt-3"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleUrl();
+                }}
+              >
+                <label htmlFor="ical-url" className="block text-sm font-medium">
+                  Oder einen iCal-Link übernehmen
+                </label>
+                <p className="text-xs text-[var(--muted-foreground)]">
+                  z. B. Abfallkalender, Schul- oder Vereinstermine (<code>https://…</code> oder{" "}
+                  <code>webcal://…</code>). Vor dem Import siehst du alle Termine und bestätigst sie.
+                </p>
+                <div className="flex gap-2">
+                  <Input
+                    id="ical-url"
+                    type="url"
+                    inputMode="url"
+                    placeholder="https://…/kalender.ics"
+                    value={icalUrl}
+                    onChange={(e) => setIcalUrl(e.target.value)}
+                    disabled={loadingUrl}
+                  />
+                  <Button type="submit" variant="outline" disabled={!family || loadingUrl || !icalUrl.trim()}>
+                    {loadingUrl ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />}
+                    Laden
+                  </Button>
+                </div>
+              </form>
               {fileErrors.length > 0 && (
                 <div className="rounded-md bg-[var(--destructive)]/10 px-3 py-2 text-sm text-[var(--destructive)] space-y-0.5">
                   {fileErrors.map((message, i) => (
@@ -326,7 +410,8 @@ export default function AppointmentImportSettings() {
             <div className="p-4 rounded-xl border border-[var(--border)] bg-[var(--card)] space-y-1">
               <p className="font-medium break-all">{fileName}</p>
               <p className="text-sm text-[var(--muted-foreground)]">
-                {entries.length} Termine gefunden —{" "}
+                {entries.length} Termine{source === "ical" ? " im Kalender" : " gefunden"}
+                {pastCount > 0 && ` (${pastCount} vergangene ausgeblendet)`} —{" "}
                 <span className="font-medium text-[var(--foreground)]">{counts.ok} importierbar</span>
                 {counts.duplicate > 0 && `, ${counts.duplicate} Duplikate werden übersprungen`}
                 {counts.error > 0 && (
@@ -336,6 +421,40 @@ export default function AppointmentImportSettings() {
                 )}
               </p>
             </div>
+
+            {source === "ical" && (
+              <div className="p-4 rounded-xl border border-[var(--border)] bg-[var(--card)] space-y-3">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <label htmlFor="ical-target" className="font-medium">
+                    Termine eintragen bei
+                  </label>
+                  <select
+                    id="ical-target"
+                    className={selectClass}
+                    value={icalTarget.kind === "member" ? `m:${icalTarget.name}` : icalTarget.kind}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setIcalTarget(
+                        v === "everyone" || v === "event" ? { kind: v } : { kind: "member", name: v.slice(2) }
+                      );
+                      setImportDuplicates(new Set());
+                    }}
+                  >
+                    <option value="everyone">Alle (Familientermin)</option>
+                    <option value="event">Ereignisse</option>
+                    {members.map((m) => (
+                      <option key={m.id} value={`m:${m.name}`}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <label className="flex items-center gap-2 text-sm text-[var(--muted-foreground)]">
+                  <input type="checkbox" checked={skipPast} onChange={(e) => setSkipPast(e.target.checked)} />
+                  Vergangene Termine nicht importieren
+                </label>
+              </div>
+            )}
 
             {(openPersons.length > 0 || openVehicles.length > 0) && (
               <div className="p-4 rounded-xl border border-[var(--warning)]/50 bg-[var(--warning)]/10 space-y-3">
