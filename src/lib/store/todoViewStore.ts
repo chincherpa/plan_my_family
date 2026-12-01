@@ -10,12 +10,9 @@ interface TodoViewState {
   sort: TodoSort;
   groupingEnabled: boolean;
   groupBy: TodoGroupBy;
-  /** Dashboard: nur fällige (+ überfällige) Todos des Tages oder alle offenen */
-  dashboardScope: "due" | "all";
   setSort: (sort: TodoSort) => void;
   setGroupingEnabled: (enabled: boolean) => void;
   setGroupBy: (groupBy: TodoGroupBy) => void;
-  setDashboardScope: (scope: "due" | "all") => void;
 }
 
 /** localStorage kann fehlen oder werfen (privater Modus, gesperrte Website-Daten). */
@@ -49,21 +46,14 @@ export const useTodoViewStore = create<TodoViewState>()(
       sort: "priority",
       groupingEnabled: true,
       groupBy: "due",
-      dashboardScope: "due",
       setSort: (sort) => set({ sort }),
       setGroupingEnabled: (groupingEnabled) => set({ groupingEnabled }),
       setGroupBy: (groupBy) => set({ groupBy }),
-      setDashboardScope: (dashboardScope) => set({ dashboardScope }),
     }),
     {
       name: "todo-view",
       storage: safeStorage,
-      partialize: ({ sort, groupingEnabled, groupBy, dashboardScope }) => ({
-        sort,
-        groupingEnabled,
-        groupBy,
-        dashboardScope,
-      }),
+      partialize: ({ sort, groupingEnabled, groupBy }) => ({ sort, groupingEnabled, groupBy }),
       // Erst nach dem Mounten laden, sonst weicht das erste Rendern vom Server ab
       skipHydration: true,
     }
