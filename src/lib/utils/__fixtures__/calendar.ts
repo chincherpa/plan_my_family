@@ -33,7 +33,7 @@ export function member(overrides: Partial<FamilyMember> = {}): FamilyMember {
     is_guardian: false,
     user_id: null,
     sort_order: 0,
-    email: null,
+    whatsapp_phone: null,
     created_at: d("2026-01-01").toISOString(),
     ...overrides,
   };
@@ -81,7 +81,7 @@ export function appointment(
     skip_school_holidays: false,
     is_tentative: false,
     is_important: false,
-    send_departure_email: false,
+    send_departure_notification: false,
     created_at: d("2026-01-01").toISOString(),
     participants: [],
     ...rest,

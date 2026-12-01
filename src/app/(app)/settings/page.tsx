@@ -5,8 +5,7 @@ import ThemeSettings from "@/components/settings/ThemeSettings";
 import MealWeekdaySettings from "@/components/settings/MealWeekdaySettings";
 import NotesPinSettings from "@/components/settings/NotesPinSettings";
 import TodoSettings from "@/components/settings/TodoSettings";
-import EmailNotificationSettings from "@/components/settings/EmailNotificationSettings";
-import { hasEnvResendApiKey } from "@/lib/notifications/resend";
+import WhatsappNotificationSettings from "@/components/settings/WhatsappNotificationSettings";
 import LogoutSettings from "@/components/settings/LogoutSettings";
 
 export default function SettingsPage() {
@@ -25,7 +24,7 @@ export default function SettingsPage() {
           </div>
           <div>
             <p className="font-medium">Familienmitglieder</p>
-            <p className="text-sm text-[var(--muted-foreground)]">Namen, Farben, Aufsicht, E-Mail</p>
+            <p className="text-sm text-[var(--muted-foreground)]">Namen, Farben, Aufsicht, WhatsApp</p>
           </div>
         </div>
         <ArrowRight className="w-4 h-4 text-[var(--muted-foreground)]" />
@@ -99,7 +98,7 @@ export default function SettingsPage() {
         <ArrowRight className="w-4 h-4 text-[var(--muted-foreground)]" />
       </Link>
 
-      <EmailNotificationSettings envApiKeyConfigured={hasEnvResendApiKey()} />
+      <WhatsappNotificationSettings />
 
       <TodoSettings />
 

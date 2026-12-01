@@ -56,10 +56,10 @@ Familienmitglied, plus die Spalten „Alle" (Familienausflüge) und „Ereigniss
   - Suche, Notizen und „Erledigte löschen“.
   - **Dashboard**: fällige und überfällige Todos des Tages oder alle offenen, sortiert und gruppiert wie auf
     der Todo-Seite, direkt abhakbar.
-- **E-Mail vor Abfahrt** — Häkchen „Sende E-Mail 5 Min. vor Abfahrt“ im Terminformular (Vorbelegung in
-  den Einstellungen); alle Teilnehmer mit hinterlegter E-Mail-Adresse bekommen über Resend eine Erinnerung,
-  auch bei Serienterminen. API-Key in den Einstellungen oder als `RESEND_API_KEY` in Vercel, Absender in den Einstellungen, Adressen bei den Mitgliedern
-  (Migration 031), Einrichtung siehe [docs/abfahrt-emails.md](docs/abfahrt-emails.md).
+- **WhatsApp vor Abfahrt** — Häkchen „Sende WhatsApp 5 Min. vor Abfahrt“ im Terminformular (Vorbelegung
+  in den Einstellungen); alle Teilnehmer mit WhatsApp-Nummer und CallMeBot-Key bekommen eine Erinnerung,
+  auch bei Serienterminen. Nummer und Key je Mitglied in den Einstellungen (Migration 031), Einrichtung
+  siehe [docs/abfahrt-whatsapp.md](docs/abfahrt-whatsapp.md).
 - **Termin-Import** — Termine (auch Serien, mit Besitzer und weiteren Teilnehmern) aus einer
   CSV-Datei (Vorlage zum Download in den Einstellungen) übernehmen, oder aus einem **iCal-Link** bzw. einer
   `.ics`-Datei (z. B. Abfallkalender); vor dem Import zeigt eine Vorschau alle Termine zur Bestätigung,
@@ -133,7 +133,7 @@ Die Umgebungsvariablen stehen im Vercel-Projekt unter **Settings → Environment
 | `FAMILY_LOGIN_EMAIL` | gemeinsames Familien-Login (nur Server) |
 | `RECIPES_NEXT_PUBLIC_SUPABASE_URL`, `RECIPES_NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY` | Rezepte-App (nur Server) |
 | `ANTHROPIC_API_KEY` | Termin per Sprache, `docs/termin-per-sprache.md` (nur Server) |
-| `SUPABASE_SECRET_KEY`, `CRON_SECRET`, `RESEND_API_KEY` | E-Mail vor Abfahrt, `docs/abfahrt-emails.md` (nur Server) |
+| `SUPABASE_SECRET_KEY`, `CRON_SECRET` | WhatsApp vor Abfahrt, `docs/abfahrt-whatsapp.md` (nur Server) |
 
 Nach dem Ändern einer Variable neu deployen (Deployments → Redeploy), sonst greift sie nicht.
 

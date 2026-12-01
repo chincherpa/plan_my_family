@@ -40,7 +40,7 @@ export function appointmentData(appt: AppointmentWithParticipants) {
     skip_school_holidays: appt.skip_school_holidays,
     is_tentative: appt.is_tentative ?? false,
     is_important: appt.is_important ?? false,
-    send_departure_email: appt.send_departure_email ?? false,
+    send_departure_notification: appt.send_departure_notification ?? false,
   };
 }
 

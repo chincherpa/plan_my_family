@@ -2,18 +2,19 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { AppointmentWithParticipants } from "@/lib/supabase/types";
-import { departureEmail, dueDepartureReminders } from "@/lib/notifications/departure";
-import { DEFAULT_EMAIL_FROM, resolveResendApiKey, sendEmail } from "@/lib/notifications/resend";
+import { departureMessage, dueDepartureReminders } from "@/lib/notifications/departure";
+import { sendWhatsapp } from "@/lib/notifications/callmebot";
 import { APP_TIME_ZONE } from "@/lib/voice/appointmentFromText";
 
 /**
- * GET/POST /api/cron/departure-emails
+ * GET/POST /api/cron/departure-notifications
  *
- * Verschickt die E-Mails „5 Minuten vor Abfahrt“. Soll jede Minute aufgerufen
- * werden (pg_cron + pg_net in Supabase, siehe docs/abfahrt-emails.md).
+ * Verschickt die WhatsApp-Nachrichten „5 Minuten vor Abfahrt“ über CallMeBot.
+ * Soll jede Minute aufgerufen werden (pg_cron + pg_net in Supabase, siehe
+ * docs/abfahrt-whatsapp.md).
  *
  * Auth:    Authorization: Bearer <CRON_SECRET>
- * Antwort: 200 { sent, failed, skipped } · 401 falsches Secret · 500 nicht konfiguriert
+ * Antwort: 200 { sent, failed, skipped, errors } · 401 falsches Secret · 500 nicht konfiguriert
  */
 
 export const runtime = "nodejs";
@@ -61,16 +62,14 @@ async function run() {
   const result = { sent: 0, failed: 0, skipped: 0, errors: [] as string[] };
 
   const [{ data: families, error: famError }, { data: secrets, error: secError }] = await Promise.all([
-    admin.from("families").select("id, email_from"),
-    admin.from("family_secrets").select("family_id, resend_api_key"),
+    admin.from("families").select("id"),
+    admin.from("member_secrets").select("member_id, callmebot_api_key").not("callmebot_api_key", "is", null),
   ]);
   if (famError || secError) throw famError ?? secError;
+  const keys = new Map((secrets ?? []).map((s) => [s.member_id, s.callmebot_api_key!]));
+  if (keys.size === 0) return result;
 
   for (const family of families ?? []) {
-    // Key aus den Einstellungen, sonst RESEND_API_KEY aus der Vercel-Umgebung
-    const apiKey = resolveResendApiKey(secrets?.find((s) => s.family_id === family.id)?.resend_api_key);
-    if (!apiKey) continue;
-
     const [appointments, membersRes, vehiclesRes, holidaysRes] = await Promise.all([
       loadAppointments(admin, family.id),
       admin.from("family_members").select("*").eq("family_id", family.id).order("sort_order"),
@@ -82,15 +81,20 @@ async function run() {
     const vehicles = vehiclesRes.data ?? [];
     const holidays = holidaysRes.data ?? [];
 
-    const reminders = dueDepartureReminders(appointments, members, holidays, now);
-    for (const reminder of reminders) {
+    for (const reminder of dueDepartureReminders(appointments, members, holidays, now)) {
       const appt = reminder.occurrence.appointment;
       const occurrenceStart = reminder.occurrence.occurrenceStart.toISOString();
       for (const recipient of reminder.recipients) {
+        const apiKey = keys.get(recipient.id);
+        if (!apiKey) {
+          result.skipped++;
+          continue;
+        }
+
         // Erst den Versand „reservieren“: gleichzeitige oder spätere Läufe
         // finden die Zeile und schicken nicht doppelt.
         const { data: claimed, error: claimError } = await admin
-          .from("departure_email_log")
+          .from("departure_notification_log")
           .upsert(
             { appointment_id: appt.id, occurrence_start: occurrenceStart, member_id: recipient.id, family_id: family.id },
             { onConflict: "appointment_id,occurrence_start,member_id", ignoreDuplicates: true }
@@ -106,34 +110,31 @@ async function run() {
           continue;
         }
 
-        const content = departureEmail(reminder, recipient, members, vehicles);
-        const sent = await sendEmail(apiKey, {
-          from: family.email_from?.trim() || DEFAULT_EMAIL_FROM,
-          to: recipient.email!.trim(),
-          ...content,
-          idempotencyKey: `departure/${appt.id}/${occurrenceStart}/${recipient.id}`,
-        });
+        const text = departureMessage(reminder, recipient, members, vehicles);
+        const sent = await sendWhatsapp(recipient.whatsapp_phone!, apiKey, text);
         if (sent.ok) {
           result.sent++;
-        } else {
+          continue;
+        }
+        result.failed++;
+        result.errors.push(`${recipient.name}: ${sent.message}`);
+        console.error("WhatsApp-Erinnerung fehlgeschlagen", recipient.id, sent);
+        if (sent.retry) {
           // Reservierung freigeben → der nächste Lauf versucht es erneut,
-          // solange die Erinnerung noch im Zeitfenster liegt.
+          // solange die Abfahrt noch nicht erreicht ist.
           await admin
-            .from("departure_email_log")
+            .from("departure_notification_log")
             .delete()
             .eq("appointment_id", appt.id)
             .eq("occurrence_start", occurrenceStart)
             .eq("member_id", recipient.id);
-          result.failed++;
-          result.errors.push(`Resend ${sent.status}: ${sent.message}`);
-          console.error("Abfahrts-E-Mail fehlgeschlagen", sent);
         }
       }
     }
   }
 
   await admin
-    .from("departure_email_log")
+    .from("departure_notification_log")
     .delete()
     .lt("sent_at", new Date(now.getTime() - LOG_RETENTION_DAYS * 86_400_000).toISOString());
 
@@ -147,7 +148,7 @@ async function handle(request: NextRequest) {
   try {
     return NextResponse.json(await run());
   } catch (error) {
-    console.error("Cron Abfahrts-E-Mails fehlgeschlagen", error);
+    console.error("Cron WhatsApp-Erinnerungen fehlgeschlagen", error);
     const message = error instanceof Error ? error.message : "unknown";
     return NextResponse.json({ error: "failed", message }, { status: 500 });
   }

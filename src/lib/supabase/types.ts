@@ -16,10 +16,8 @@ export interface Database {
           calendar_end_hour: number;
           meal_weekday_categories: Json;
           keyboard_shortcuts: Json;
-          /** Vorbelegung „E-Mail 5 Min. vor Abfahrt“ bei neuen Terminen */
-          departure_email_default: boolean;
-          /** Absender der Erinnerungs-E-Mails (bei Resend verifizierte Domain) */
-          email_from: string | null;
+          /** Vorbelegung „WhatsApp 5 Min. vor Abfahrt“ bei neuen Terminen */
+          departure_notification_default: boolean;
           created_at: string;
         };
         Insert: {
@@ -29,8 +27,7 @@ export interface Database {
           calendar_end_hour?: number;
           meal_weekday_categories?: Json;
           keyboard_shortcuts?: Json;
-          departure_email_default?: boolean;
-          email_from?: string | null;
+          departure_notification_default?: boolean;
           created_at?: string;
         };
         Update: {
@@ -40,8 +37,7 @@ export interface Database {
           calendar_end_hour?: number;
           meal_weekday_categories?: Json;
           keyboard_shortcuts?: Json;
-          departure_email_default?: boolean;
-          email_from?: string | null;
+          departure_notification_default?: boolean;
           created_at?: string;
         };
         Relationships: [];
@@ -56,8 +52,8 @@ export interface Database {
           is_guardian: boolean;
           user_id: string | null;
           sort_order: number;
-          /** Empfänger der Abfahrts-Erinnerungen */
-          email: string | null;
+          /** WhatsApp-Nummer für Abfahrts-Erinnerungen, international („+49…“) */
+          whatsapp_phone: string | null;
           created_at: string;
         };
         Insert: {
@@ -69,7 +65,7 @@ export interface Database {
           is_guardian?: boolean;
           user_id?: string | null;
           sort_order?: number;
-          email?: string | null;
+          whatsapp_phone?: string | null;
           created_at?: string;
         };
         Update: {
@@ -81,7 +77,7 @@ export interface Database {
           is_guardian?: boolean;
           user_id?: string | null;
           sort_order?: number;
-          email?: string | null;
+          whatsapp_phone?: string | null;
           created_at?: string;
         };
         Relationships: [];
@@ -138,8 +134,8 @@ export interface Database {
           is_tentative: boolean;
           /** Als wichtig markiert — im Dashboard rot umrahmt */
           is_important: boolean;
-          /** Teilnehmer bekommen 5 Minuten vor der Abfahrt eine E-Mail */
-          send_departure_email: boolean;
+          /** Teilnehmer bekommen 5 Minuten vor der Abfahrt eine WhatsApp-Nachricht */
+          send_departure_notification: boolean;
           created_at: string;
         };
         Insert: {
@@ -166,7 +162,7 @@ export interface Database {
           skip_school_holidays?: boolean;
           is_tentative?: boolean;
           is_important?: boolean;
-          send_departure_email?: boolean;
+          send_departure_notification?: boolean;
           created_at?: string;
         };
         Update: {
@@ -193,7 +189,7 @@ export interface Database {
           skip_school_holidays?: boolean;
           is_tentative?: boolean;
           is_important?: boolean;
-          send_departure_email?: boolean;
+          send_departure_notification?: boolean;
           created_at?: string;
         };
         Relationships: [];
@@ -463,7 +459,7 @@ export interface Database {
           },
         ];
       };
-      departure_email_log: {
+      departure_notification_log: {
         Row: {
           appointment_id: string;
           occurrence_start: string;
@@ -487,18 +483,18 @@ export interface Database {
         };
         Relationships: [];
       };
-      family_secrets: {
+      member_secrets: {
         Row: {
-          family_id: string;
-          resend_api_key: string | null;
+          member_id: string;
+          callmebot_api_key: string | null;
         };
         Insert: {
-          family_id: string;
-          resend_api_key?: string | null;
+          member_id: string;
+          callmebot_api_key?: string | null;
         };
         Update: {
-          family_id?: string;
-          resend_api_key?: string | null;
+          member_id?: string;
+          callmebot_api_key?: string | null;
         };
         Relationships: [];
       };
@@ -533,12 +529,12 @@ export interface Database {
         Args: { pin: string; note_id: string };
         Returns: Json;
       };
-      resend_api_key_status: {
+      callmebot_key_status: {
         Args: Record<string, never>;
         Returns: Json;
       };
-      resend_set_api_key: {
-        Args: { api_key: string | null };
+      callmebot_set_api_key: {
+        Args: { member: string; api_key: string | null };
         Returns: Json;
       };
       notes_change_pin: {

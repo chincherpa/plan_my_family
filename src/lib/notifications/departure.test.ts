@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { appointment, d, member, participant } from "@/lib/utils/__fixtures__/calendar";
-import { departureEmail, departureRecipients, dueDepartureReminders } from "./departure";
+import { departureMessage, departureRecipients, dueDepartureReminders } from "./departure";
 
-const mama = member({ name: "Mama", email: "mama@example.com" });
-const papa = member({ name: "Papa", email: "papa@example.com" });
-const kind = member({ name: "Kind", email: null });
+const mama = member({ name: "Mama", whatsapp_phone: "+491701111111" });
+const papa = member({ name: "Papa", whatsapp_phone: "+491702222222" });
+const kind = member({ name: "Kind", whatsapp_phone: null });
 const members = [mama, papa, kind];
 
 describe("departureRecipients", () => {
@@ -25,13 +25,13 @@ describe("departureRecipients", () => {
 });
 
 describe("dueDepartureReminders", () => {
-  // Beginn 10:00, 30 Min. Anfahrt → Abfahrt 9:30, Mail um 9:25
+  // Beginn 10:00, 30 Min. Anfahrt → Abfahrt 9:30, Nachricht um 9:25
   const base = {
     start: "2026-06-01 10:00",
     end: "2026-06-01 11:00",
     travel_before_min: 30,
     owner_id: mama.id,
-    send_departure_email: true,
+    send_departure_notification: true,
   };
 
   it("fällig ab 5 Minuten vor der Abfahrt", () => {
@@ -53,9 +53,9 @@ describe("dueDepartureReminders", () => {
     expect(dueDepartureReminders([appt], members, [], d("2026-06-01 09:55"))).toHaveLength(1);
   });
 
-  it("nur mit Häkchen, nicht ganztägig, nicht für Mitglieder ohne Adresse", () => {
+  it("nur mit Häkchen, nicht ganztägig, nicht für Mitglieder ohne Nummer", () => {
     const now = d("2026-06-01 09:26");
-    expect(dueDepartureReminders([appointment({ ...base, send_departure_email: false })], members, [], now)).toEqual([]);
+    expect(dueDepartureReminders([appointment({ ...base, send_departure_notification: false })], members, [], now)).toEqual([]);
     expect(dueDepartureReminders([appointment({ ...base, is_all_day: true })], members, [], now)).toEqual([]);
     expect(dueDepartureReminders([appointment({ ...base, owner_id: kind.id })], members, [], now)).toEqual([]);
   });
@@ -80,23 +80,24 @@ describe("dueDepartureReminders", () => {
   });
 });
 
-describe("departureEmail", () => {
+describe("departureMessage", () => {
   it("nennt Abfahrt, Beginn und Mitfahrer", () => {
     const appt = appointment({
-      title: "Schwimmen <Kurs>",
+      title: "Schwimmen",
+      notes: "Badekappe!",
       start: "2026-06-01 10:00",
       end: "2026-06-01 11:00",
       travel_before_min: 30,
       owner_id: mama.id,
       participants: [participant(papa.id)],
-      send_departure_email: true,
+      send_departure_notification: true,
     });
     const [reminder] = dueDepartureReminders([appt], members, [], d("2026-06-01 09:25"));
-    const email = departureEmail(reminder, mama, members);
-    expect(email.subject).toBe("Abfahrt um 09:30: Schwimmen <Kurs>");
-    expect(email.text).toContain("Abfahrt: 09:30 Uhr");
-    expect(email.text).toContain("Beginn: 10:00 Uhr");
-    expect(email.text).toContain("Mit dabei: Papa");
-    expect(email.html).toContain("Schwimmen &lt;Kurs&gt;");
+    const text = departureMessage(reminder, mama, members);
+    expect(text).toContain("*Abfahrt um 09:30*: Schwimmen");
+    expect(text).toContain("Beginn: 10:00 Uhr");
+    expect(text).toContain("Fahrzeit: 30 Min.");
+    expect(text).toContain("Mit dabei: Papa");
+    expect(text).toContain("Badekappe!");
   });
 });

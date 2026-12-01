@@ -1,6 +1,6 @@
 "use client";
 import { useState, useMemo, useRef } from "react";
-import { Trash2, Copy, Repeat, Car, Users, Clock, AlertTriangle, Mail } from "lucide-react";
+import { Trash2, Copy, Repeat, Car, Users, Clock, AlertTriangle, MessageCircle } from "lucide-react";
 import { RRule, Weekday, type ByWeekday } from "rrule";
 import { createClient } from "@/lib/supabase/client";
 import { useDataStore } from "@/lib/store/dataStore";
@@ -318,8 +318,10 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
   const [customDays, setCustomDays] = useState<number[]>(initialRecurrence.days);
   const [isTentative, setIsTentative] = useState(existingAppt?.is_tentative ?? false);
   const [isImportant, setIsImportant] = useState(existingAppt?.is_important ?? false);
-  const [sendDepartureEmail, setSendDepartureEmail] = useState(
-    existingAppt ? existingAppt.send_departure_email ?? false : family?.departure_email_default ?? false
+  const [sendDepartureNotification, setSendDepartureNotification] = useState(
+    existingAppt
+      ? existingAppt.send_departure_notification ?? false
+      : family?.departure_notification_default ?? false
   );
   const [skipSchoolHolidays, setSkipSchoolHolidays] = useState(
     existingAppt?.skip_school_holidays ?? false
@@ -558,7 +560,7 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
       is_tentative: !isEvent && isTentative,
       is_important: isImportant,
       // Ohne Uhrzeit keine Abfahrt
-      send_departure_email: !isEvent && !isAllDay && sendDepartureEmail,
+      send_departure_notification: !isEvent && !isAllDay && sendDepartureNotification,
     };
 
     try {
@@ -993,23 +995,23 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
             </div>
           </div>}
 
-          {/* E-Mail-Erinnerung vor Abfahrt */}
+          {/* WhatsApp-Erinnerung vor Abfahrt */}
           {!isEvent && !isAllDay && (
             <div className="space-y-1">
               <label className="flex items-center gap-2 text-sm cursor-pointer">
-                <Checkbox checked={sendDepartureEmail} onCheckedChange={setSendDepartureEmail} />
-                <Mail className="w-3.5 h-3.5 text-[var(--muted-foreground)]" />
-                Sende E-Mail 5 Min. vor Abfahrt
+                <Checkbox checked={sendDepartureNotification} onCheckedChange={setSendDepartureNotification} />
+                <MessageCircle className="w-3.5 h-3.5 text-[var(--muted-foreground)]" />
+                Sende WhatsApp 5 Min. vor Abfahrt
               </label>
-              {sendDepartureEmail && (() => {
+              {sendDepartureNotification && (() => {
                 const ids = new Set(participants);
                 if (!isAllFamily && ownerId) ids.add(ownerId);
-                const missing = members.filter((m) => ids.has(m.id) && !m.email?.trim());
+                const missing = members.filter((m) => ids.has(m.id) && !m.whatsapp_phone);
                 if (missing.length === 0) return null;
                 return (
                   <p className="text-xs text-[var(--muted-foreground)] pl-7">
-                    Ohne E-Mail-Adresse (keine Mail): {missing.map((m) => m.name).join(", ")} ·{" "}
-                    <a href="/settings/members" className="underline">Adressen pflegen</a>
+                    Ohne WhatsApp-Nummer (keine Nachricht): {missing.map((m) => m.name).join(", ")} ·{" "}
+                    <a href="/settings/members" className="underline">Nummern pflegen</a>
                   </p>
                 );
               })()}

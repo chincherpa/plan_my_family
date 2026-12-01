@@ -31,7 +31,8 @@ import {
 } from "@/components/ui/dialog";
 import type { FamilyMember } from "@/lib/supabase/types";
 import { PRESET_COLORS } from "@/lib/constants";
-import { isValidEmail } from "@/lib/notifications/email";
+import { normalizeWhatsappPhone } from "@/lib/notifications/phone";
+import { setCallmebotKey, useCallmebotKeyStatus } from "@/lib/notifications/keyStatus";
 
 function SortableMemberRow({
   member,
@@ -75,8 +76,8 @@ function SortableMemberRow({
           {member.is_guardian && member.cannot_be_alone && " · "}
           {member.cannot_be_alone && "Kann nicht alleine sein"}
         </p>
-        {member.email && (
-          <p className="text-xs text-[var(--muted-foreground)] truncate">{member.email}</p>
+        {member.whatsapp_phone && (
+          <p className="text-xs text-[var(--muted-foreground)] truncate">WhatsApp {member.whatsapp_phone}</p>
         )}
       </div>
       <Button variant="ghost" size="icon" onClick={() => onEdit(member)}>
@@ -110,7 +111,10 @@ export default function MembersSettings() {
   const [color, setColor] = useState(PRESET_COLORS[0]);
   const [cannotBeAlone, setCannotBeAlone] = useState(false);
   const [isGuardian, setIsGuardian] = useState(false);
-  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [apiKey, setApiKey] = useState("");
+  const [removeKey, setRemoveKey] = useState(false);
+  const { status: keyStatus, reload: reloadKeyStatus } = useCallmebotKeyStatus();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -121,7 +125,9 @@ export default function MembersSettings() {
     setColor(PRESET_COLORS[members.length % PRESET_COLORS.length]);
     setCannotBeAlone(false);
     setIsGuardian(false);
-    setEmail("");
+    setPhone("");
+    setApiKey("");
+    setRemoveKey(false);
     setDialogOpen(true);
   }
 
@@ -132,20 +138,23 @@ export default function MembersSettings() {
     setColor(member.color);
     setCannotBeAlone(member.cannot_be_alone);
     setIsGuardian(member.is_guardian);
-    setEmail(member.email ?? "");
+    setPhone(member.whatsapp_phone ?? "");
+    setApiKey("");
+    setRemoveKey(false);
     setDialogOpen(true);
   }
 
   async function handleSave() {
     if (!family || !name.trim()) return;
-    const cleanEmail = email.trim() || null;
-    if (cleanEmail && !isValidEmail(cleanEmail)) {
-      setError("Bitte eine gültige E-Mail-Adresse eingeben.");
+    const cleanPhone = phone.trim() ? normalizeWhatsappPhone(phone) : null;
+    if (phone.trim() && !cleanPhone) {
+      setError("Bitte eine gültige Handynummer eingeben, z. B. +49 170 1234567.");
       return;
     }
     setSaving(true);
     setError(null);
     const supabase = createClient();
+    let saved: FamilyMember | null = null;
 
     if (editing) {
       const { data, error: saveError } = await supabase
@@ -155,7 +164,7 @@ export default function MembersSettings() {
           color,
           cannot_be_alone: cannotBeAlone,
           is_guardian: isGuardian,
-          email: cleanEmail,
+          whatsapp_phone: cleanPhone,
         })
         .eq("id", editing.id)
         .select();
@@ -167,6 +176,7 @@ export default function MembersSettings() {
         return;
       }
       setMembers(members.map((m) => (m.id === editing.id ? rows[0] : m)));
+      saved = rows[0];
     } else {
       const { data, error: saveError } = await supabase
         .from("family_members")
@@ -176,7 +186,7 @@ export default function MembersSettings() {
           color,
           cannot_be_alone: cannotBeAlone,
           is_guardian: isGuardian,
-          email: cleanEmail,
+          whatsapp_phone: cleanPhone,
           sort_order: members.length,
         })
         .select();
@@ -188,6 +198,20 @@ export default function MembersSettings() {
         return;
       }
       setMembers([...members, rows[0]]);
+      saved = rows[0];
+    }
+
+    // API-Key separat: liegt in member_secrets und ist für den Client nur schreibbar
+    if (saved && (apiKey.trim() || removeKey)) {
+      const keyError = await setCallmebotKey(saved.id, removeKey ? null : apiKey.trim());
+      if (keyError) {
+        // Dialog bleibt offen; ab jetzt wird das gespeicherte Mitglied bearbeitet
+        setError(`Mitglied gespeichert, aber: ${keyError}`);
+        setEditing(saved);
+        setSaving(false);
+        return;
+      }
+      reloadKeyStatus();
     }
 
     setSaving(false);
@@ -282,15 +306,56 @@ export default function MembersSettings() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="member-email">E-Mail</Label>
+              <Label htmlFor="member-phone">WhatsApp-Nummer</Label>
               <Input
-                id="member-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="optional – für Erinnerungen vor Abfahrt"
+                id="member-phone"
+                type="tel"
+                inputMode="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="optional – z. B. +49 170 1234567"
                 autoComplete="off"
               />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="member-callmebot-key">CallMeBot-API-Key</Label>
+              {(() => {
+                const hasKey = !!editing && !!keyStatus?.[editing.id] && !removeKey;
+                return (
+                  <div className="flex gap-2">
+                    <Input
+                      id="member-callmebot-key"
+                      type="password"
+                      autoComplete="off"
+                      value={apiKey}
+                      onChange={(e) => {
+                        setApiKey(e.target.value);
+                        setRemoveKey(false);
+                      }}
+                      placeholder={hasKey ? "hinterlegt – zum Ändern neu eingeben" : "optional – z. B. 123456"}
+                    />
+                    {hasKey && (
+                      <Button type="button" variant="outline" onClick={() => { setRemoveKey(true); setApiKey(""); }}>
+                        Entfernen
+                      </Button>
+                    )}
+                  </div>
+                );
+              })()}
+              <p className="text-xs text-[var(--muted-foreground)]">
+                {removeKey
+                  ? "Key wird beim Speichern entfernt."
+                  : <>Für Erinnerungen vor Abfahrt. Den persönlichen Key schickt CallMeBot per WhatsApp —{" "}
+                    <a
+                      href="https://www.callmebot.com/blog/free-api-whatsapp-messages/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline"
+                    >
+                      Anleitung
+                    </a>.</>}
+              </p>
             </div>
 
             <div className="space-y-1.5">
