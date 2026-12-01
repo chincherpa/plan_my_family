@@ -173,7 +173,9 @@ export async function detectTelegramChat(
   if (!row) return { ok: false, error: "Zuerst den Bot-Token speichern." };
 
   let chat: Awaited<ReturnType<typeof findLatestChat>>;
+  let botName: string;
   try {
+    botName = await getBotName(row.bot_token);
     chat = await findLatestChat(row.bot_token);
   } catch (e) {
     return { ok: false, error: telegramError(e, "Chat-ID konnte nicht ermittelt werden.") };
@@ -181,7 +183,9 @@ export async function detectTelegramChat(
   if (!chat) {
     return {
       ok: false,
-      error: "Keine Nachricht gefunden. Bitte in Telegram dem Bot /start schreiben und erneut versuchen.",
+      error:
+        `Keine Nachricht an ${botName} gefunden. Bitte genau diesem Bot in Telegram /start schreiben ` +
+        "und dann erneut „Chat-ID ermitteln“ tippen. Nachrichten, die älter als 24 Stunden sind, kennt Telegram nicht mehr.",
     };
   }
   const { error } = await db
@@ -189,6 +193,12 @@ export async function detectTelegramChat(
     .update({ chat_id: chat.id, updated_at: new Date().toISOString() })
     .eq("member_id", memberId);
   if (error) return { ok: false, error: "Chat-ID konnte nicht gespeichert werden." };
+  // Rückmeldung im Chat, damit man in Telegram sieht, dass es geklappt hat.
+  await sendMessage(
+    row.bot_token,
+    chat.id,
+    `✅ Verbunden mit dem Familienplaner (${auth.memberName}). Hier kommen ab jetzt die Termin-Erinnerungen.`
+  ).catch(() => undefined);
   return { ok: true, data: { chat_id: chat.id, chat_name: chat.name } };
 }
 

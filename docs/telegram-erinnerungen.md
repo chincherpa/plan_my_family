@@ -45,16 +45,16 @@ select vault.create_secret('<CRON_SECRET>', 'telegram_cron_secret');
 select cron.schedule(
   'telegram-reminders',
   '* * * * *',
-  $$
+  $job$
+  -- Ruft nur auf, wenn das Secret im Vault liegt (Name: telegram_cron_secret).
   select net.http_post(
     url := 'https://<deine-app>.vercel.app/api/cron/telegram-reminders',
-    headers := jsonb_build_object(
-      'Authorization',
-      'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'telegram_cron_secret')
-    ),
+    headers := jsonb_build_object('Authorization', 'Bearer ' || s.decrypted_secret),
     timeout_milliseconds := 30000
-  );
-  $$
+  )
+  from vault.decrypted_secrets s
+  where s.name = 'telegram_cron_secret';
+  $job$
 );
 ```
 

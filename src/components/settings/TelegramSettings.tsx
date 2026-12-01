@@ -204,7 +204,7 @@ function MemberRow({
             onClick={() =>
               void run("detect", () => detectTelegramChat(member.id), (data) => {
                 onChange({ ...status, chat_id: data.chat_id });
-                return `Chat gefunden: ${data.chat_name} (${data.chat_id})`;
+                return `Chat gefunden: ${data.chat_name} (${data.chat_id}) – Bestätigung in Telegram gesendet.`;
               })
             }
           >
@@ -295,10 +295,18 @@ export default function TelegramSettings() {
         <LeadTimeCard />
 
         <div className="space-y-1 text-sm text-[var(--muted-foreground)]">
-          <p>
-            Pro Person einen Bot-Token eintragen und speichern. Dann in Telegram dem Bot <code>/start</code>{" "}
-            schreiben und „Chat-ID ermitteln“ tippen. Mit „Test senden“ prüfen, ob alles ankommt.
-          </p>
+          <p>So geht&apos;s pro Person:</p>
+          <ol className="list-decimal pl-5 space-y-0.5">
+            <li>Bot-Token eintragen und „Speichern“ tippen.</li>
+            <li>
+              In Telegram genau diesem Bot <code>/start</code> schreiben. Der Bot antwortet darauf nicht – das ist
+              normal.
+            </li>
+            <li>
+              Hier „Chat-ID ermitteln“ tippen. Die ID erscheint dann in der Zeile, und im Telegram-Chat kommt eine
+              Bestätigung.
+            </li>
+          </ol>
         </div>
 
         {loadError && <p className="text-sm text-[var(--destructive)]">{loadError}</p>}
