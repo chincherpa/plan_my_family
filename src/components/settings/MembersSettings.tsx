@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/dialog";
 import type { FamilyMember } from "@/lib/supabase/types";
 import { PRESET_COLORS } from "@/lib/constants";
+import { isValidEmail } from "@/lib/notifications/email";
 
 function SortableMemberRow({
   member,
@@ -74,6 +75,9 @@ function SortableMemberRow({
           {member.is_guardian && member.cannot_be_alone && " · "}
           {member.cannot_be_alone && "Kann nicht alleine sein"}
         </p>
+        {member.email && (
+          <p className="text-xs text-[var(--muted-foreground)] truncate">{member.email}</p>
+        )}
       </div>
       <Button variant="ghost" size="icon" onClick={() => onEdit(member)}>
         <Pencil className="w-4 h-4" />
@@ -106,6 +110,7 @@ export default function MembersSettings() {
   const [color, setColor] = useState(PRESET_COLORS[0]);
   const [cannotBeAlone, setCannotBeAlone] = useState(false);
   const [isGuardian, setIsGuardian] = useState(false);
+  const [email, setEmail] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -116,6 +121,7 @@ export default function MembersSettings() {
     setColor(PRESET_COLORS[members.length % PRESET_COLORS.length]);
     setCannotBeAlone(false);
     setIsGuardian(false);
+    setEmail("");
     setDialogOpen(true);
   }
 
@@ -126,11 +132,17 @@ export default function MembersSettings() {
     setColor(member.color);
     setCannotBeAlone(member.cannot_be_alone);
     setIsGuardian(member.is_guardian);
+    setEmail(member.email ?? "");
     setDialogOpen(true);
   }
 
   async function handleSave() {
     if (!family || !name.trim()) return;
+    const cleanEmail = email.trim() || null;
+    if (cleanEmail && !isValidEmail(cleanEmail)) {
+      setError("Bitte eine gültige E-Mail-Adresse eingeben.");
+      return;
+    }
     setSaving(true);
     setError(null);
     const supabase = createClient();
@@ -138,7 +150,13 @@ export default function MembersSettings() {
     if (editing) {
       const { data, error: saveError } = await supabase
         .from("family_members")
-        .update({ name: name.trim(), color, cannot_be_alone: cannotBeAlone, is_guardian: isGuardian })
+        .update({
+          name: name.trim(),
+          color,
+          cannot_be_alone: cannotBeAlone,
+          is_guardian: isGuardian,
+          email: cleanEmail,
+        })
         .eq("id", editing.id)
         .select();
       const rows = data as FamilyMember[] | null;
@@ -158,6 +176,7 @@ export default function MembersSettings() {
           color,
           cannot_be_alone: cannotBeAlone,
           is_guardian: isGuardian,
+          email: cleanEmail,
           sort_order: members.length,
         })
         .select();
@@ -259,6 +278,18 @@ export default function MembersSettings() {
                 onChange={(e) => setName(e.target.value)}
                 placeholder="z.B. Mama, Papa, Tim"
                 autoFocus
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="member-email">E-Mail</Label>
+              <Input
+                id="member-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="optional – für Erinnerungen vor Abfahrt"
+                autoComplete="off"
               />
             </div>
 

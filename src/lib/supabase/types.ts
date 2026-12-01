@@ -16,6 +16,10 @@ export interface Database {
           calendar_end_hour: number;
           meal_weekday_categories: Json;
           keyboard_shortcuts: Json;
+          /** Vorbelegung „E-Mail 5 Min. vor Abfahrt“ bei neuen Terminen */
+          departure_email_default: boolean;
+          /** Absender der Erinnerungs-E-Mails (bei Resend verifizierte Domain) */
+          email_from: string | null;
           created_at: string;
         };
         Insert: {
@@ -25,6 +29,8 @@ export interface Database {
           calendar_end_hour?: number;
           meal_weekday_categories?: Json;
           keyboard_shortcuts?: Json;
+          departure_email_default?: boolean;
+          email_from?: string | null;
           created_at?: string;
         };
         Update: {
@@ -34,6 +40,8 @@ export interface Database {
           calendar_end_hour?: number;
           meal_weekday_categories?: Json;
           keyboard_shortcuts?: Json;
+          departure_email_default?: boolean;
+          email_from?: string | null;
           created_at?: string;
         };
         Relationships: [];
@@ -48,6 +56,8 @@ export interface Database {
           is_guardian: boolean;
           user_id: string | null;
           sort_order: number;
+          /** Empfänger der Abfahrts-Erinnerungen */
+          email: string | null;
           created_at: string;
         };
         Insert: {
@@ -59,6 +69,7 @@ export interface Database {
           is_guardian?: boolean;
           user_id?: string | null;
           sort_order?: number;
+          email?: string | null;
           created_at?: string;
         };
         Update: {
@@ -70,6 +81,7 @@ export interface Database {
           is_guardian?: boolean;
           user_id?: string | null;
           sort_order?: number;
+          email?: string | null;
           created_at?: string;
         };
         Relationships: [];
@@ -126,6 +138,8 @@ export interface Database {
           is_tentative: boolean;
           /** Als wichtig markiert — im Dashboard rot umrahmt */
           is_important: boolean;
+          /** Teilnehmer bekommen 5 Minuten vor der Abfahrt eine E-Mail */
+          send_departure_email: boolean;
           created_at: string;
         };
         Insert: {
@@ -152,6 +166,7 @@ export interface Database {
           skip_school_holidays?: boolean;
           is_tentative?: boolean;
           is_important?: boolean;
+          send_departure_email?: boolean;
           created_at?: string;
         };
         Update: {
@@ -178,6 +193,7 @@ export interface Database {
           skip_school_holidays?: boolean;
           is_tentative?: boolean;
           is_important?: boolean;
+          send_departure_email?: boolean;
           created_at?: string;
         };
         Relationships: [];
@@ -447,6 +463,45 @@ export interface Database {
           },
         ];
       };
+      departure_email_log: {
+        Row: {
+          appointment_id: string;
+          occurrence_start: string;
+          member_id: string;
+          family_id: string;
+          sent_at: string;
+        };
+        Insert: {
+          appointment_id: string;
+          occurrence_start: string;
+          member_id: string;
+          family_id: string;
+          sent_at?: string;
+        };
+        Update: {
+          appointment_id?: string;
+          occurrence_start?: string;
+          member_id?: string;
+          family_id?: string;
+          sent_at?: string;
+        };
+        Relationships: [];
+      };
+      family_secrets: {
+        Row: {
+          family_id: string;
+          resend_api_key: string | null;
+        };
+        Insert: {
+          family_id: string;
+          resend_api_key?: string | null;
+        };
+        Update: {
+          family_id?: string;
+          resend_api_key?: string | null;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -476,6 +531,14 @@ export interface Database {
       };
       notes_delete: {
         Args: { pin: string; note_id: string };
+        Returns: Json;
+      };
+      resend_api_key_status: {
+        Args: Record<string, never>;
+        Returns: Json;
+      };
+      resend_set_api_key: {
+        Args: { api_key: string | null };
         Returns: Json;
       };
       notes_change_pin: {
