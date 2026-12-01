@@ -5,6 +5,33 @@
 importieren. Die Vorlage enthält die echten Namen der Familie und fünf Beispieltermine
 (Titel beginnen mit „Beispiel“, damit man sie leicht wieder löscht) — der einfachste Einstieg.
 
+## iCal-Link oder .ics-Datei
+
+Statt einer CSV-Datei lässt sich auch ein **iCal-Kalender** übernehmen — etwa der Abfallkalender
+der Stadt, Schul- oder Vereinstermine. Unter **Einstellungen → Termine importieren** den Link
+(`https://…` oder `webcal://…`) einfügen und **Laden** drücken, oder eine `.ics`-Datei über
+„Datei auswählen“ wählen (CSV und iCal werden am Inhalt erkannt).
+
+Danach erscheint dieselbe **Vorschau** wie beim CSV-Import; erst mit „… Termine importieren“ wird
+etwas gespeichert. Zusätzlich:
+
+- **Termine eintragen bei** — iCal kennt keine Familienmitglieder, deshalb wählt man, wohin die
+  Termine gehören: „Alle“ (Familientermin, Standard), „Ereignisse“ oder ein Mitglied.
+- **Vergangene Termine nicht importieren** (Standard an) — Abfallkalender enthalten oft das ganze
+  Jahr. Serien bleiben immer drin.
+- Wird derselbe Link später erneut importiert, erkennt die Duplikatprüfung schon vorhandene
+  Termine und überspringt sie — so lassen sich z. B. neue Abfuhrtermine im Januar nachladen.
+
+Übernommen werden `SUMMARY` (Titel), `DESCRIPTION` und `LOCATION` (Notizen), `DTSTART`/`DTEND`
+bzw. `DURATION` (ganztägig, UTC, mit `TZID` oder ohne Zeitzone), `RRULE`, `EXDATE` und geänderte
+Einzeltermine einer Serie (`RECURRENCE-ID`). Abgesagte Termine (`STATUS:CANCELLED`) und
+Erinnerungen (`VALARM`) werden ignoriert. Es ist ein **einmaliger Import**, kein Abo: Änderungen im
+Kalender kommen erst beim nächsten Import dazu.
+
+Der Link wird vom Server der App abgerufen (Browser dürfen fremde Kalender wegen CORS nicht direkt
+laden): nur `http(s)`/`webcal`, nur öffentliche Adressen (kein `localhost`/internes Netz),
+höchstens 2 MB, 15 Sekunden, 3 Weiterleitungen.
+
 ## Dateiformat
 
 Eine CSV-Datei: **die Kopfzeile bleibt stehen, jede weitere Zeile ist ein Termin, jede Spalte
