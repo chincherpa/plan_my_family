@@ -16,6 +16,8 @@ export interface Database {
           calendar_end_hour: number;
           meal_weekday_categories: Json;
           keyboard_shortcuts: Json;
+          /** Vorlauf der Telegram-Erinnerung in Minuten, null = aus */
+          telegram_reminder_minutes: number | null;
           created_at: string;
         };
         Insert: {
@@ -25,6 +27,7 @@ export interface Database {
           calendar_end_hour?: number;
           meal_weekday_categories?: Json;
           keyboard_shortcuts?: Json;
+          telegram_reminder_minutes?: number | null;
           created_at?: string;
         };
         Update: {
@@ -34,6 +37,7 @@ export interface Database {
           calendar_end_hour?: number;
           meal_weekday_categories?: Json;
           keyboard_shortcuts?: Json;
+          telegram_reminder_minutes?: number | null;
           created_at?: string;
         };
         Relationships: [];
@@ -446,6 +450,54 @@ export interface Database {
             referencedColumns: ["id"];
           },
         ];
+      };
+      member_telegram: {
+        Row: {
+          member_id: string;
+          family_id: string;
+          bot_token: string;
+          chat_id: string | null;
+          enabled: boolean;
+          updated_at: string;
+        };
+        Insert: {
+          member_id: string;
+          family_id: string;
+          bot_token: string;
+          chat_id?: string | null;
+          enabled?: boolean;
+          updated_at?: string;
+        };
+        Update: {
+          member_id?: string;
+          family_id?: string;
+          bot_token?: string;
+          chat_id?: string | null;
+          enabled?: boolean;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      telegram_reminders_sent: {
+        Row: {
+          appointment_id: string;
+          occurrence_start: string;
+          member_id: string;
+          sent_at: string;
+        };
+        Insert: {
+          appointment_id: string;
+          occurrence_start: string;
+          member_id: string;
+          sent_at?: string;
+        };
+        Update: {
+          appointment_id?: string;
+          occurrence_start?: string;
+          member_id?: string;
+          sent_at?: string;
+        };
+        Relationships: [];
       };
     };
     Views: Record<string, never>;
