@@ -30,11 +30,12 @@ Familienmitglied, plus die Spalten „Alle" (Familienausflüge) und „Ereigniss
 - **Essensplanung** — Mittag- und Abendessen pro Tag als freier Text oder aus der Rezepte-App.
   Pro Wochentag lässt sich in den Einstellungen eine Kategorie festlegen (z. B. Montag = Pasta);
   beim Planen werden dann zuerst nur Gerichte dieser Kategorie angeboten, ein Schalter zeigt alle.
-- **Notizen** — PIN-geschützter Bereich (Standard-PIN `0000`) mit beliebig vielen Text-Notizen:
-  anlegen, bearbeiten, als wichtig markieren, löschen, durchsuchen. Die PIN ändern nur Erwachsene
+- **Notizen** — zwei Bereiche mit beliebig vielen Text-Notizen (anlegen, bearbeiten, als wichtig
+  markieren, löschen, durchsuchen): **Familie** ist für alle sichtbar und synchronisiert sich live,
+  **Privat** ist PIN-geschützt (Standard-PIN `0000`). Die PIN ändern nur Erwachsene
   (erziehungsberechtigte Mitglieder) in den Einstellungen. Die Datenbank prüft die PIN bei jedem
-  Zugriff (Migration 025), nach 5 Fehlversuchen ist sie 5 Minuten gesperrt; die Seite sperrt sich
-  beim Verlassen und nach 5 Minuten ohne Eingabe.
+  Zugriff auf private Notizen (Migrationen 025/030), nach 5 Fehlversuchen ist sie 5 Minuten
+  gesperrt; der private Bereich sperrt sich beim Verlassen der Seite und nach 5 Minuten ohne Eingabe.
 - **Todos** — eigene Seite (`/todos`, Taste `L`), gebaut gegen den Mental Load (Migration 027):
   - **Schnelleingabe** mit Kurzschreibweisen: `Turnbeutel packen @Lena morgen 7:30 !!` setzt
     Bearbeiter, Frist, Uhrzeit und Priorität; `wöchentlich`/`monatlich` … macht daraus eine Wiederholung.
