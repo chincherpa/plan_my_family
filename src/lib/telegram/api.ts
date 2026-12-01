@@ -33,6 +33,15 @@ async function call<T>(token: string, method: string, body?: Record<string, unkn
   if (!json.ok) {
     const code = json.error_code ?? res.status;
     if (code === 401 || code === 404) throw new TelegramError("Der Bot-Token ist ungültig.", code);
+    if (code === 409) {
+      // getUpdates geht nicht, solange ein Webhook gesetzt ist oder ein anderes
+      // Programm gleichzeitig mit demselben Token abfragt.
+      throw new TelegramError(
+        "Dieser Bot wird schon von einem anderen Programm benutzt (Webhook oder zweite Abfrage). " +
+          "Bitte einen eigenen Bot nur für den Familienplaner anlegen oder die Chat-ID von Hand eintragen.",
+        code
+      );
+    }
     throw new TelegramError(json.description ?? `Telegram-Fehler ${code}.`, code);
   }
   return json.result;
