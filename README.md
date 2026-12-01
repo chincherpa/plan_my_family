@@ -60,6 +60,10 @@ Familienmitglied, plus die Spalten „Alle" (Familienausflüge) und „Ereigniss
   CSV-Datei (Vorlage zum Download in den Einstellungen) übernehmen, oder aus einem **iCal-Link** bzw. einer
   `.ics`-Datei (z. B. Abfallkalender); vor dem Import zeigt eine Vorschau alle Termine zur Bestätigung,
   siehe [docs/termin-import.md](docs/termin-import.md).
+- **Telegram-Erinnerungen** — eine einstellbare Zahl Minuten vor Beginn (bzw. vor der Abfahrt,
+  wenn eine Anfahrt eingetragen ist) bekommt der Hauptteilnehmer eine Telegram-Nachricht. Pro
+  Person ein eigener Bot-Token in den Einstellungen (Migration 031), Versand über einen minütlichen
+  Cron-Aufruf, siehe [docs/telegram-erinnerungen.md](docs/telegram-erinnerungen.md).
 
 ## Stack
 
@@ -129,6 +133,7 @@ Die Umgebungsvariablen stehen im Vercel-Projekt unter **Settings → Environment
 | `FAMILY_LOGIN_EMAIL` | gemeinsames Familien-Login (nur Server) |
 | `RECIPES_NEXT_PUBLIC_SUPABASE_URL`, `RECIPES_NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY` | Rezepte-App (nur Server) |
 | `ANTHROPIC_API_KEY` | Termin per Sprache, `docs/termin-per-sprache.md` (nur Server) |
+| `SUPABASE_SECRET_KEY`, `CRON_SECRET` | Telegram-Erinnerungen, `docs/telegram-erinnerungen.md` (nur Server) |
 
 Nach dem Ändern einer Variable neu deployen (Deployments → Redeploy), sonst greift sie nicht.
 
