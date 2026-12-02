@@ -1,6 +1,6 @@
 "use client";
 import { useState, useMemo, useRef } from "react";
-import { Trash2, Copy, Repeat, Car, Users, Clock, AlertTriangle, Bell, Send } from "lucide-react";
+import { Trash2, Copy, Repeat, Car, Users, Clock, AlertTriangle, Bell, Send, ChevronDown, SlidersHorizontal } from "lucide-react";
 import { RRule, Weekday, type ByWeekday } from "rrule";
 import { createClient } from "@/lib/supabase/client";
 import { useDataStore } from "@/lib/store/dataStore";
@@ -326,6 +326,18 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
   // Teile einer Serie (Vorkommen oder geänderte Ausnahme) bleiben Termine
   const canBeReminder = !isSeriesInstance && !existingAppt?.recurrence_parent_id;
   const reminder = canBeReminder && isReminder;
+  // Schalter-Bereich, standardmäßig eingeklappt
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  /** Kurzüberblick der vom Standard abweichenden Schalter (für den eingeklappten Zustand) */
+  const activeOptions = [
+    reminder && "Erinnerung",
+    !telegramNotify && "Telegram aus",
+    !reminder && isAllDay && "Ganztägig",
+    !reminder && isEvent && "Ereignis",
+    !reminder && !isEvent && isAllFamily && "Alle",
+    !reminder && !isEvent && isTentative && "Noch nicht zugesagt",
+    !reminder && isImportant && "Wichtig",
+  ].filter((o): o is string => !!o);
   const [skipSchoolHolidays, setSkipSchoolHolidays] = useState(
     existingAppt?.skip_school_holidays ?? false
   );
@@ -930,8 +942,36 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
             </div>
           </div>
 
-          {/* Toggles: reminder, telegram, all-day, event, all family — one row */}
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          {/* Toggles: reminder, telegram, all-day, event, all family … — collapsible */}
+          <div className="rounded-md border border-[var(--border)]">
+            <button
+              type="button"
+              onClick={() => setOptionsOpen((o) => !o)}
+              aria-expanded={optionsOpen}
+              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium hover:bg-[var(--muted)]/50"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 shrink-0 text-[var(--muted-foreground)]" />
+              <span>Optionen</span>
+              {!optionsOpen && (
+                <span className="flex min-w-0 flex-1 flex-wrap gap-1">
+                  {activeOptions.map((o) => (
+                    <span
+                      key={o}
+                      className="rounded-full bg-[var(--primary)]/15 px-2 py-0.5 text-xs font-medium text-[var(--primary)]"
+                    >
+                      {o}
+                    </span>
+                  ))}
+                </span>
+              )}
+              <ChevronDown
+                className={`ml-auto w-4 h-4 shrink-0 text-[var(--muted-foreground)] transition-transform ${
+                  optionsOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+          {optionsOpen && (
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[var(--border)] px-3 py-2.5">
             {canBeReminder && (
               <div className="flex items-center gap-2">
                 <Label
@@ -995,6 +1035,8 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
               <Switch checked={isImportant} onCheckedChange={setIsImportant} />
             </div>
             </>)}
+          </div>
+          )}
           </div>
 
           {/* Owner selection */}
