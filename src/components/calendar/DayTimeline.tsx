@@ -3,7 +3,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { useAppointmentMenu } from "./AppointmentMenu";
 import { CSS } from "@dnd-kit/utilities";
-import { Car, CircleHelp, Repeat } from "lucide-react";
+import { Bell, Car, CircleHelp, Repeat } from "lucide-react";
 import { useDataStore } from "@/lib/store/dataStore";
 import { assignLanes } from "@/lib/utils/lanes";
 import { formatTime, hexToRgba, localDateStr, readableTextColor } from "@/lib/utils";
@@ -413,7 +413,9 @@ function TimelineBlock({
         touchAction: "manipulation",
       }}
       title={[
-        `${appt.title} · ${formatTime(occ.occurrenceStart)}–${formatTime(occ.occurrenceEnd)}`,
+        appt.is_reminder
+          ? `Erinnerung: ${appt.title} · ${formatTime(occ.occurrenceStart)}`
+          : `${appt.title} · ${formatTime(occ.occurrenceStart)}–${formatTime(occ.occurrenceEnd)}`,
         appt.is_tentative && TENTATIVE_HINT,
         appt.travel_before_min > 0 &&
           `Hinfahrt: Abfahrt ${formatTime(occ.travelStart)} → Ankunft ${formatTime(occ.occurrenceStart)}`,
@@ -452,13 +454,16 @@ function TimelineBlock({
         }
       >
         <div className="flex items-start gap-1">
+          {appt.is_reminder && <Bell className="w-3 h-3 shrink-0 mt-px" aria-label="Erinnerung" />}
           <span className="font-semibold break-words line-clamp-2 flex-1 min-w-0">{appt.title}</span>
           {appt.is_tentative && <CircleHelp className="w-3 h-3 shrink-0" aria-label={TENTATIVE_HINT} />}
           {occ.isRecurringInstance && <Repeat className="w-3 h-3 shrink-0 opacity-70" />}
         </div>
         {blockHeight > 40 && (
           <div className="opacity-80 tabular truncate">
-            {formatTime(occ.occurrenceStart)}–{formatTime(occ.occurrenceEnd)}
+            {appt.is_reminder
+              ? formatTime(occ.occurrenceStart)
+              : `${formatTime(occ.occurrenceStart)}–${formatTime(occ.occurrenceEnd)}`}
           </div>
         )}
         {vehicle && blockHeight > 56 && (

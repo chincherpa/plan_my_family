@@ -3,7 +3,7 @@ import { getAdminClient } from "@/lib/supabase/admin";
 import type { AppointmentWithParticipants } from "@/lib/supabase/types";
 import { expandAppointments } from "@/lib/utils/recurrence";
 import { sendMessage } from "./api";
-import { APP_TIME_ZONE, dueReminders, isValidReminderMinutes, reminderMessage } from "./reminders";
+import { APP_TIME_ZONE, CATCH_UP_MINUTES, dueReminders, isValidReminderMinutes, reminderMessage } from "./reminders";
 
 export type ReminderRunResult = {
   families: number;
@@ -56,15 +56,16 @@ export async function runTelegramReminders(now = new Date()): Promise<ReminderRu
   const db = getAdminClient();
   const result: ReminderRunResult = { families: 0, due: 0, sent: 0, skipped: 0, failed: 0 };
 
+  // Alle Familien: Erinnerungen (is_reminder) gehen auch ohne Vorlauf für
+  // Termine raus. Ohne Empfänger wird die Familie gleich übersprungen.
   const { data: families, error: famError } = await db
     .from("families")
-    .select("id, telegram_reminder_minutes")
-    .not("telegram_reminder_minutes", "is", null);
+    .select("id, telegram_reminder_minutes");
   if (famError) throw famError;
 
   for (const family of families ?? []) {
-    const lead = family.telegram_reminder_minutes;
-    if (!isValidReminderMinutes(lead)) continue;
+    // null = keine Nachrichten vor Terminen, Erinnerungen trotzdem
+    const lead = isValidReminderMinutes(family.telegram_reminder_minutes) ? family.telegram_reminder_minutes : null;
 
     const { data: recipients, error: recError } = await db
       .from("member_telegram")
@@ -79,8 +80,10 @@ export async function runTelegramReminders(now = new Date()): Promise<ReminderRu
 
     // Fenster: alles, dessen Erinnerung jetzt fällig sein kann. Die Anfahrt
     // kann vor dem Beginn liegen, deshalb großzügig einen Tag drauf.
-    const from = now;
-    const to = new Date(now.getTime() + (lead + 24 * 60) * 60_000);
+    // Erinnerungen werden bis CATCH_UP_MINUTES nach ihrem Zeitpunkt
+    // nachgeschickt, deshalb so weit zurück.
+    const from = new Date(now.getTime() - CATCH_UP_MINUTES * 60_000);
+    const to = new Date(now.getTime() + ((lead ?? 0) + 24 * 60) * 60_000);
     const [appointments, holidaysRes, vehiclesRes] = await Promise.all([
       loadAppointments(db, family.id, from, to),
       db.from("school_holidays").select("name, start_date, end_date").eq("family_id", family.id),

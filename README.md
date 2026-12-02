@@ -64,6 +64,9 @@ Familienmitglied, plus die Spalten „Alle" (Familienausflüge) und „Ereigniss
   wenn eine Anfahrt eingetragen ist) bekommt der Hauptteilnehmer eine Telegram-Nachricht. Pro
   Person ein eigener Bot-Token in den Einstellungen (Migration 031), Versand über einen minütlichen
   Cron-Aufruf, siehe [docs/telegram-erinnerungen.md](docs/telegram-erinnerungen.md).
+- **Erinnerungen** — Schalter „Erinnerung“ im Termin-Dialog: nur Titel, Person, Datum und Uhrzeit;
+  die Telegram-Nachricht kommt genau zu diesem Zeitpunkt. Termine und Erinnerungen haben einen
+  Schalter „Telegram“ (Standard an), um die Benachrichtigung einzeln abzuschalten (Migration 032).
 
 ## Stack
 
