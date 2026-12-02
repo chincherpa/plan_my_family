@@ -5,6 +5,7 @@ import { useDataStore } from "@/lib/store/dataStore";
 import { cn } from "@/lib/utils";
 import MealOverview from "./MealOverview";
 import DishManager from "./DishManager";
+import BringQuickList from "./BringQuickList";
 
 export type MealsTab = "plan" | "gerichte";
 
@@ -62,6 +63,8 @@ export default function MealsView({ initialTab }: { initialTab: MealsTab }) {
             ))}
           </div>
         </header>
+
+        <BringQuickList />
 
         {tab === "plan" ? <MealOverview /> : <DishManager />}
       </div>
