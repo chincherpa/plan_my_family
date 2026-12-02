@@ -15,6 +15,11 @@ der Stadt, Schul- oder Vereinstermine. Unter **Einstellungen → Termine importi
 Danach erscheint dieselbe **Vorschau** wie beim CSV-Import; erst mit „… Termine importieren“ wird
 etwas gespeichert. Zusätzlich:
 
+- **Als Erinnerungen importieren** — z. B. für den Abfallkalender: Jeder Eintrag wird zu einer
+  Erinnerung (nur Titel, Person, Datum, Uhrzeit) zur gewählten **Uhrzeit** (Standard 19:00), auf
+  Wunsch **am Vortag** (Standard an) — die Telegram-Nachricht kommt dann pünktlich. Erinnerungen
+  sind keine Serien: Serien im Kalender werden in einzelne Erinnerungen aufgeteilt (Serien ohne
+  Ende für zwei Jahre). Als Ziel ist dann nur ein Familienmitglied wählbar.
 - **Termine eintragen bei** — iCal kennt keine Familienmitglieder, deshalb wählt man, wohin die
   Termine gehören: „Alle“ (Familientermin, Standard), „Ereignisse“ oder ein Mitglied.
 - **Vergangene Termine nicht importieren** (Standard an) — Abfallkalender enthalten oft das ganze
@@ -61,6 +66,7 @@ Bis zu 2000 Termine und 2 MB pro Datei.
 | `owner` | Name des Familienmitglieds, dem der Termin gehört (seine Spalte im Kalender) |
 | `participants` | Weitere Teilnehmer, mit `\|` getrennt: `Ben\|Clara`. Ein `*` dahinter markiert die Aufsichtsperson: `Clara*` |
 | `everyone` | `ja`/`nein`. Familientermin → Spalte „Alle“, kein `owner` nötig |
+| `reminder` | `ja`/`nein`. Erinnerung statt Termin: nur `title`, `owner` und `start` (mit Uhrzeit) zählen, keine Serie; `end`, Teilnehmer, Notizen, Fahrzeug und Anfahrt fallen weg |
 | `event` | `ja`/`nein`. Ereignis (Geburtstag, Feiertag) → Spalte „Ereignisse“, kein `owner` nötig |
 | `repeat` | Wiederholung, siehe unten |
 | `repeatInterval`, `repeatDays`, `repeatUntil`, `repeatCount`, `repeatSkip` | Feinheiten der Wiederholung, siehe unten |
