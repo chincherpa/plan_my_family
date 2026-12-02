@@ -62,6 +62,20 @@ Kontrolle: `select * from cron.job_run_details order by start_time desc limit 10
 `select * from net._http_response order by created desc limit 10;`.
 Abschalten: `select cron.unschedule('telegram-reminders');`
 
+pg_cron schreibt jeden Lauf nach `cron.job_run_details` (abschalten ließe sich das nur über
+`cron.log_run`, das Supabase nicht freigibt). Aufräumen per zweitem Job, stündlich alles älter
+als einen Tag:
+
+```sql
+select cron.schedule(
+  'cleanup-cron-run-details',
+  '17 * * * *',
+  $job$ delete from cron.job_run_details where end_time < now() - interval '1 day' $job$
+);
+```
+
+Die Antworten in `net._http_response` löscht pg_net selbst nach 6 Stunden.
+
 Hinweis: Ist Vercel Deployment Protection für Production aktiv, kommt der Aufruf dort nicht an.
 
 ### Variante B: Vercel Cron
