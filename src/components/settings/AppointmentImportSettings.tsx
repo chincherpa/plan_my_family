@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Check, ChevronLeft, Copy, Download, FileUp, Link2, Loader2, Repeat, X } from "lucide-react";
+import { AlertTriangle, Bell, Check, ChevronLeft, Copy, Download, FileUp, Link2, Loader2, Repeat, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useDataStore } from "@/lib/store/dataStore";
 import {
@@ -10,6 +10,7 @@ import {
   parseImportCsv,
   personNamesIn,
   resolveEntries,
+  toReminderEntries,
   unmatchedNames,
   vehicleNamesIn,
   type ImportEntry,
@@ -36,6 +37,7 @@ const selectClass =
   "h-8 rounded-md border border-[var(--input)] bg-[var(--background)] px-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]";
 
 function whenLabel(entry: ImportEntry): string {
+  if (entry.reminder) return `${formatDate(entry.start)} · ${formatTime(entry.start)}`;
   if (entry.allDay) {
     const sameDay = localDateStr(entry.start) === localDateStr(entry.end);
     return sameDay
@@ -118,6 +120,10 @@ export default function AppointmentImportSettings() {
   const [rawItems, setRawItems] = useState<unknown[]>([]);
   const [icalTarget, setIcalTarget] = useState<IcalTarget>({ kind: "everyone" });
   const [skipPast, setSkipPast] = useState(true);
+  // iCal als Erinnerungen (z. B. Abfallkalender): feste Uhrzeit, auf Wunsch am Vortag
+  const [asReminders, setAsReminders] = useState(false);
+  const [reminderTime, setReminderTime] = useState("19:00");
+  const [reminderDayBefore, setReminderDayBefore] = useState(true);
   const [icalUrl, setIcalUrl] = useState("");
   const [loadingUrl, setLoadingUrl] = useState(false);
   const [fileErrors, setFileErrors] = useState<string[]>([]);
@@ -130,10 +136,14 @@ export default function AppointmentImportSettings() {
   const [importedCount, setImportedCount] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const allEntries = useMemo(
-    () => normalizeAll(source === "ical" ? withTarget(rawItems, icalTarget) : rawItems),
-    [source, rawItems, icalTarget]
-  );
+  const reminderMode = source === "ical" && asReminders;
+  const allEntries = useMemo(() => {
+    if (source !== "ical") return normalizeAll(rawItems);
+    const normalized = normalizeAll(withTarget(rawItems, icalTarget));
+    return reminderMode
+      ? toReminderEntries(normalized, { time: reminderTime, dayBefore: reminderDayBefore })
+      : normalized;
+  }, [source, rawItems, icalTarget, reminderMode, reminderTime, reminderDayBefore]);
   // Abfuhr- und Vereinskalender enthalten oft das ganze Jahr — Vergangenes braucht niemand.
   const entries = useMemo(() => {
     if (source !== "ical" || !skipPast) return allEntries;
@@ -176,6 +186,7 @@ export default function AppointmentImportSettings() {
     setPhase("pick");
     setFileName("");
     setSource("csv");
+    setAsReminders(false);
     setRawItems([]);
     setFileErrors([]);
     setPersonMap({});
@@ -392,6 +403,7 @@ export default function AppointmentImportSettings() {
                 <ul className="list-disc space-y-1 pl-5">
                   <li><code>end</code> oder <code>duration</code> (Minuten) — sonst 60 Minuten; bei ganztägigen Terminen ist <code>end</code> der letzte Tag</li>
                   <li><code>allDay</code>, <code>event</code>, <code>everyone</code> — <code>ja</code> oder <code>nein</code>; „event“ = Ereignis (Geburtstag, Feiertag), „everyone“ = Familientermin (Spalte „Alle“)</li>
+                  <li><code>reminder</code> — <code>ja</code>: Erinnerung statt Termin (nur Titel, <code>owner</code> und <code>start</code> mit Uhrzeit, keine Serie)</li>
                   <li><code>owner</code> — Name des Familienmitglieds; <code>participants</code> — weitere Teilnehmer, mit <code>|</code> getrennt, ein <code>*</code> dahinter markiert die Aufsichtsperson (<code>Ben|Clara*</code>)</li>
                   <li><code>repeat</code> — <code>daily</code>, <code>weekdays</code>, <code>weekend</code>, <code>weekly</code>, <code>biweekly</code>, <code>monthly</code>, <code>yearly</code> oder ein RRULE-Text aus einem iCal-Export</li>
                   <li><code>repeatInterval</code>, <code>repeatDays</code> (<code>MO|WE</code>), <code>repeatUntil</code> / <code>repeatCount</code>, <code>repeatSkip</code> (ausgefallene Tage, mit <code>|</code> getrennt)</li>
@@ -410,7 +422,7 @@ export default function AppointmentImportSettings() {
             <div className="p-4 rounded-xl border border-[var(--border)] bg-[var(--card)] space-y-1">
               <p className="font-medium break-all">{fileName}</p>
               <p className="text-sm text-[var(--muted-foreground)]">
-                {entries.length} Termine{source === "ical" ? " im Kalender" : " gefunden"}
+                {entries.length} {reminderMode ? "Erinnerungen" : "Termine"}{source === "ical" ? " im Kalender" : " gefunden"}
                 {pastCount > 0 && ` (${pastCount} vergangene ausgeblendet)`} —{" "}
                 <span className="font-medium text-[var(--foreground)]">{counts.ok} importierbar</span>
                 {counts.duplicate > 0 && `, ${counts.duplicate} Duplikate werden übersprungen`}
@@ -440,8 +452,8 @@ export default function AppointmentImportSettings() {
                       setImportDuplicates(new Set());
                     }}
                   >
-                    <option value="everyone">Alle (Familientermin)</option>
-                    <option value="event">Ereignisse</option>
+                    {!reminderMode && <option value="everyone">Alle (Familientermin)</option>}
+                    {!reminderMode && <option value="event">Ereignisse</option>}
                     {members.map((m) => (
                       <option key={m.id} value={`m:${m.name}`}>
                         {m.name}
@@ -453,6 +465,58 @@ export default function AppointmentImportSettings() {
                   <input type="checkbox" checked={skipPast} onChange={(e) => setSkipPast(e.target.checked)} />
                   Vergangene Termine nicht importieren
                 </label>
+                <div className="space-y-2 border-t border-[var(--border)] pt-3">
+                  <label className="flex items-center gap-2 text-sm font-medium">
+                    <input
+                      type="checkbox"
+                      checked={asReminders}
+                      onChange={(e) => {
+                        const on = e.target.checked;
+                        setAsReminders(on);
+                        setImportDuplicates(new Set());
+                        // Erinnerungen brauchen eine Person
+                        if (on && icalTarget.kind !== "member" && members[0]) {
+                          setIcalTarget({ kind: "member", name: members[0].name });
+                        }
+                      }}
+                    />
+                    <Bell className="h-3.5 w-3.5" />
+                    Als Erinnerungen importieren
+                  </label>
+                  <p className="text-xs text-[var(--muted-foreground)]">
+                    Z. B. für den Abfallkalender: Statt Terminen entstehen Erinnerungen (nur Titel, Person,
+                    Datum, Uhrzeit), die per Telegram zur gewählten Uhrzeit kommen. Serien werden in
+                    einzelne Erinnerungen aufgeteilt.
+                  </p>
+                  {asReminders && (
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+                      <label className="flex items-center gap-2">
+                        Uhrzeit
+                        <input
+                          type="time"
+                          step={900}
+                          value={reminderTime}
+                          onChange={(e) => {
+                            setReminderTime(e.target.value);
+                            setImportDuplicates(new Set());
+                          }}
+                          className={selectClass}
+                        />
+                      </label>
+                      <label className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={reminderDayBefore}
+                          onChange={(e) => {
+                            setReminderDayBefore(e.target.checked);
+                            setImportDuplicates(new Set());
+                          }}
+                        />
+                        am Vortag
+                      </label>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
@@ -593,7 +657,13 @@ export default function AppointmentImportSettings() {
                 Abbrechen
               </Button>
               <Button className="flex-1" onClick={handleImport} disabled={counts.ok === 0}>
-                {counts.ok === 1 ? "1 Termin importieren" : `${counts.ok} Termine importieren`}
+                {reminderMode
+                  ? counts.ok === 1
+                    ? "1 Erinnerung importieren"
+                    : `${counts.ok} Erinnerungen importieren`
+                  : counts.ok === 1
+                  ? "1 Termin importieren"
+                  : `${counts.ok} Termine importieren`}
               </Button>
             </div>
           </>
@@ -619,7 +689,13 @@ export default function AppointmentImportSettings() {
             <div className="p-4 rounded-xl border border-[var(--border)] bg-[var(--card)] space-y-1">
               <p className="flex items-center gap-2 font-medium">
                 <Check className="w-4 h-4 text-emerald-600" />
-                {importedCount === 1 ? "1 Termin importiert" : `${importedCount} Termine importiert`}
+                {reminderMode
+                  ? importedCount === 1
+                    ? "1 Erinnerung importiert"
+                    : `${importedCount} Erinnerungen importiert`
+                  : importedCount === 1
+                  ? "1 Termin importiert"
+                  : `${importedCount} Termine importiert`}
               </p>
               {counts.duplicate > 0 && (
                 <p className="text-sm text-[var(--muted-foreground)]">{counts.duplicate} Duplikate übersprungen.</p>

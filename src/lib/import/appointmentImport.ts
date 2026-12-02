@@ -22,13 +22,15 @@ export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 /** Obergrenzen wie im Terminformular. */
 const MAX_TRAVEL_MIN = 240;
 const DEFAULT_DURATION_MIN = 60;
+/** Erinnerungen haben keine Dauer; im Kalender erscheinen sie als 15-Minuten-Block (wie im Formular). */
+export const REMINDER_DURATION_MIN = 15;
 const MAX_DURATION_MIN = 14 * 24 * 60;
 
 // ───────────────────────────── Datei lesen ─────────────────────────────
 
 /** Spalten der CSV-Datei, in der Reihenfolge der Vorlage. */
 export const CSV_COLUMNS = [
-  "title", "start", "end", "duration", "allDay", "event", "everyone", "owner",
+  "title", "start", "end", "duration", "allDay", "event", "everyone", "reminder", "owner",
   "participants", "notes", "vehicle", "travelBefore", "travelAfter",
   "repeat", "repeatInterval", "repeatDays", "repeatUntil", "repeatCount", "repeatSkip",
 ] as const;
@@ -39,7 +41,7 @@ const COLUMN_LOOKUP = new Map<string, string>(
 );
 const columnKey = (header: string) => header.toLowerCase().replace(/[\s_\-]+/g, "");
 
-const BOOLEAN_COLUMNS = new Set(["allDay", "event", "everyone"]);
+const BOOLEAN_COLUMNS = new Set(["allDay", "event", "everyone", "reminder"]);
 const INTEGER_COLUMNS = new Set(["duration", "travelBefore", "travelAfter", "repeatInterval", "repeatCount"]);
 const REPEAT_EXTRAS = ["repeatInterval", "repeatDays", "repeatUntil", "repeatCount", "repeatSkip"] as const;
 
@@ -211,6 +213,8 @@ export interface ImportEntry {
   allDay: boolean;
   event: boolean;
   everyone: boolean;
+  /** Erinnerung: nur Titel, Person, Datum und Uhrzeit (siehe REMINDER_DURATION_MIN). */
+  reminder: boolean;
   owner: string | null;
   participants: { name: string; supervisor: boolean }[];
   notes: string | null;
@@ -223,7 +227,7 @@ export interface ImportEntry {
 }
 
 const KNOWN_KEYS = new Set([
-  "title", "start", "end", "duration", "allDay", "event", "everyone", "owner",
+  "title", "start", "end", "duration", "allDay", "event", "everyone", "reminder", "owner",
   "participants", "notes", "travelBefore", "travelAfter", "vehicle", "repeat",
 ]);
 
@@ -307,6 +311,7 @@ export function normalizeEntry(raw: unknown, index: number): ImportEntry {
     allDay: false,
     event: false,
     everyone: false,
+    reminder: false,
     owner: null,
     participants: [],
     notes: null,
@@ -335,13 +340,14 @@ export function normalizeEntry(raw: unknown, index: number): ImportEntry {
   }
 
   // Schalter
-  for (const key of ["allDay", "event", "everyone"] as const) {
+  for (const key of ["allDay", "event", "everyone", "reminder"] as const) {
     if (raw[key] !== undefined && typeof raw[key] !== "boolean") {
       entry.errors.push(`"${key}" muss ja oder nein sein.`);
     }
   }
   entry.event = raw.event === true;
   entry.everyone = raw.everyone === true;
+  entry.reminder = raw.reminder === true;
 
   // Zeit
   const startMoment = parseMoment(raw.start);
@@ -437,6 +443,7 @@ export function normalizeEntry(raw: unknown, index: number): ImportEntry {
   }
 
   // Zusammenhänge, die das Terminformular genauso erzwingt
+  if (entry.reminder) applyReminderRules(entry, raw.repeat !== undefined && raw.repeat !== null);
   if (entry.event && entry.everyone) {
     entry.warnings.push('"everyone" wird bei Ereignissen ignoriert.');
     entry.everyone = false;
@@ -461,7 +468,7 @@ export function normalizeEntry(raw: unknown, index: number): ImportEntry {
   }
 
   // Wiederholung (braucht gültigen Start/Ende)
-  if (raw.repeat !== undefined && raw.repeat !== null && entry.errors.length === 0) {
+  if (raw.repeat !== undefined && raw.repeat !== null && entry.errors.length === 0 && !entry.reminder) {
     const result = buildRecurrence(raw.repeat, entry.start, entry.end);
     if ("error" in result) {
       entry.errors.push(result.error);
@@ -474,6 +481,114 @@ export function normalizeEntry(raw: unknown, index: number): ImportEntry {
   }
 
   return entry;
+}
+
+/**
+ * Erinnerung wie im Formular: nur Titel, Person, Datum und Uhrzeit. Alles andere
+ * fällt mit Hinweis weg; ganztägig, als Serie oder ohne Person geht nicht.
+ */
+function applyReminderRules(entry: ImportEntry, hasRepeat: boolean) {
+  const dropped: string[] = [];
+  if (entry.allDay && !isNaN(entry.start.getTime())) {
+    entry.errors.push('Erinnerungen brauchen eine Uhrzeit in "start" (nicht ganztägig).');
+  }
+  if (hasRepeat) entry.errors.push("Erinnerungen können keine Serie sein.");
+  if (entry.event || entry.everyone) {
+    entry.errors.push('Erinnerungen brauchen eine Person ("owner") — "event"/"everyone" geht nicht.');
+  }
+  if (entry.participants.length > 0) dropped.push("Teilnehmer");
+  if (entry.notes) dropped.push("Notizen");
+  if (entry.vehicle) dropped.push("Fahrzeug");
+  if (entry.travelBefore > 0 || entry.travelAfter > 0) dropped.push("Anfahrt/Rückfahrt");
+  if (dropped.length > 0) entry.warnings.push(`${dropped.join(", ")} bei Erinnerungen ignoriert.`);
+  entry.participants = [];
+  entry.notes = null;
+  entry.vehicle = null;
+  entry.travelBefore = 0;
+  entry.travelAfter = 0;
+  entry.event = false;
+  entry.everyone = false;
+  if (!entry.allDay && !isNaN(entry.start.getTime())) {
+    // Ende/Dauer aus der Datei zählen nicht
+    entry.end = new Date(entry.start.getTime() + REMINDER_DURATION_MIN * 60000);
+    entry.errors = entry.errors.filter((e) => e !== "Das Ende muss nach dem Beginn liegen.");
+  }
+}
+
+export interface ReminderOptions {
+  /** Uhrzeit der Erinnerung, "HH:MM" (lokal). */
+  time: string;
+  /** Am Tag vor dem Termin erinnern (z. B. Mülltonne am Vorabend rausstellen). */
+  dayBefore: boolean;
+}
+
+/** Wie weit Serien ohne Ende als Erinnerungen aufgeklappt werden. */
+const REMINDER_SERIES_YEARS = 2;
+const MAX_REMINDERS_PER_SERIES = 500;
+
+/**
+ * Macht aus geprüften Terminen (z. B. einem Abfallkalender) Erinnerungen zur
+ * festen Uhrzeit `options.time`, auf Wunsch am Vortag. Erinnerungen sind keine
+ * Serien: Serientermine werden in einzelne Erinnerungen aufgeklappt (ohne Ende
+ * höchstens zwei Jahre weit). Einträge mit Fehlern bleiben unverändert. Die
+ * Positionen werden neu durchnummeriert, weil aus einer Serie mehrere werden.
+ */
+export function toReminderEntries(entries: ImportEntry[], options: ReminderOptions): ImportEntry[] {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(options.time.trim());
+  const hh = match ? Number(match[1]) : NaN;
+  const mm = match ? Number(match[2]) : NaN;
+  const validTime = hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59;
+  const out: ImportEntry[] = [];
+
+  const reminderAt = (day: Date) =>
+    new Date(day.getFullYear(), day.getMonth(), day.getDate() - (options.dayBefore ? 1 : 0), hh, mm, 0, 0);
+
+  for (const entry of entries) {
+    if (!validTime) {
+      out.push({ ...entry, errors: [...entry.errors, "Ungültige Uhrzeit für die Erinnerungen."] });
+      continue;
+    }
+    if (entry.errors.length > 0) {
+      out.push(entry);
+      continue;
+    }
+
+    let days: Date[] = [entry.start];
+    const warnings = [...entry.warnings];
+    if (entry.recurrence) {
+      const rule = RRule.fromString(entry.recurrence.rule);
+      const limit = new Date(entry.start);
+      limit.setFullYear(limit.getFullYear() + REMINDER_SERIES_YEARS);
+      const skip = new Set(entry.recurrence.skipDates);
+      const bounded = !!(rule.options.count || rule.options.until);
+      days = rule
+        .all((d, i) => i < MAX_REMINDERS_PER_SERIES && (bounded || d <= limit))
+        .map((instant) => occurrenceStartOf(instant, entry.start))
+        .filter((d) => !skip.has(occurrenceDateKey(d)));
+      if (!bounded) warnings.push(`Serie ohne Ende: Erinnerungen für ${REMINDER_SERIES_YEARS} Jahre angelegt.`);
+    }
+
+    for (const day of days) {
+      const start = reminderAt(day);
+      out.push({
+        ...entry,
+        start,
+        end: new Date(start.getTime() + REMINDER_DURATION_MIN * 60000),
+        allDay: false,
+        event: false,
+        everyone: false,
+        reminder: true,
+        participants: [],
+        notes: null,
+        travelBefore: 0,
+        travelAfter: 0,
+        vehicle: null,
+        recurrence: null,
+        warnings,
+      });
+    }
+  }
+  return out.map((entry, i) => ({ ...entry, index: i + 1 }));
 }
 
 // ───────────────────────────── Wiederholung ─────────────────────────────
@@ -731,6 +846,8 @@ export type AppointmentPayload = {
   is_all_family: boolean;
   is_event: boolean;
   is_all_day: boolean;
+  is_reminder: boolean;
+  telegram_notify: boolean;
   start_time: string;
   end_time: string;
   travel_before_min: number;
@@ -863,6 +980,8 @@ export function resolveEntries(entries: ImportEntry[], ctx: ImportContext): Reso
         is_all_family: entry.everyone,
         is_event: entry.event,
         is_all_day: entry.allDay,
+        is_reminder: entry.reminder,
+        telegram_notify: true,
         start_time: entry.start.toISOString(),
         end_time: entry.end.toISOString(),
         travel_before_min: entry.travelBefore,

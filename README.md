@@ -67,6 +67,7 @@ Familienmitglied, plus die Spalten „Alle" (Familienausflüge) und „Ereigniss
 - **Erinnerungen** — Schalter „Erinnerung“ im Termin-Dialog: nur Titel, Person, Datum und Uhrzeit;
   die Telegram-Nachricht kommt genau zu diesem Zeitpunkt. Termine und Erinnerungen haben einen
   Schalter „Telegram“ (Standard an), um die Benachrichtigung einzeln abzuschalten (Migration 032).
+  Beim Import lassen sich iCal-Kalender (z. B. Abfuhrtermine) direkt als Erinnerungen übernehmen.
 
 ## Stack
 

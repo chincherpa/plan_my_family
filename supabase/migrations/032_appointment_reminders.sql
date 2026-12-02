@@ -70,8 +70,10 @@ begin
       skip_school_holidays = coalesce((appointment_data ->> 'skip_school_holidays')::boolean, false),
       is_tentative = coalesce((appointment_data ->> 'is_tentative')::boolean, false),
       is_important = coalesce((appointment_data ->> 'is_important')::boolean, false),
-      is_reminder = coalesce((appointment_data ->> 'is_reminder')::boolean, false),
-      telegram_notify = coalesce((appointment_data ->> 'telegram_notify')::boolean, true)
+      -- Fehlt das Feld (ältere App-Version, Verschieben per Drag & Drop …),
+      -- bleibt der bisherige Wert erhalten.
+      is_reminder = coalesce((appointment_data ->> 'is_reminder')::boolean, appointments.is_reminder),
+      telegram_notify = coalesce((appointment_data ->> 'telegram_notify')::boolean, appointments.telegram_notify)
     where id = existing_appointment_id
     returning * into saved;
 
