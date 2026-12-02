@@ -1,0 +1,8 @@
+# Build-Skripte (postinstall) von Dependencies explizit freigeben/ignorieren (pnpm >= 10)
+onlyBuiltDependencies:
+  - esbuild
+  - sharp
+  - unrs-resolver
+
+ignoredBuiltDependencies:
+  - core-js
