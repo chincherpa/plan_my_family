@@ -39,33 +39,56 @@ export function maskBotToken(token: string): string {
   return `${botId}:…${secret.slice(-4)}`;
 }
 
-/** Bezugszeitpunkt der Erinnerung: Abfahrt, falls es eine Anfahrt gibt, sonst Beginn. */
+/**
+ * Bezugszeitpunkt: bei einer Erinnerung (is_reminder) ihr Zeitpunkt, sonst die
+ * Abfahrt, falls es eine Anfahrt gibt, sonst der Beginn.
+ */
 export function reminderReference(occ: AppointmentOccurrence): Date {
+  if (occ.appointment.is_reminder) return occ.occurrenceStart;
   return occ.appointment.travel_before_min > 0 ? occ.travelStart : occ.occurrenceStart;
 }
 
+/** Wann die Nachricht rausgeht. Erinnerungen kommen pünktlich, ohne Vorlauf. */
 export function reminderTime(occ: AppointmentOccurrence, leadMinutes: number): Date {
-  return new Date(reminderReference(occ).getTime() - leadMinutes * 60_000);
+  const lead = occ.appointment.is_reminder ? 0 : leadMinutes;
+  return new Date(reminderReference(occ).getTime() - lead * 60_000);
 }
 
 /**
- * Bekommt dieses Vorkommen jetzt eine Erinnerung?
- * Nur Termine mit Hauptteilnehmer, keine ganztägigen und keine Ereignisse
- * (Geburtstage, Feiertage). Fällig ab dem Erinnerungszeitpunkt bis höchstens
- * CATCH_UP_MINUTES danach, aber nur solange Beginn bzw. Abfahrt noch bevorsteht.
+ * Bekommt dieses Vorkommen jetzt eine Telegram-Nachricht?
+ * Nur mit Hauptteilnehmer und eingeschalteter Benachrichtigung (telegram_notify).
+ *
+ * Erinnerungen (is_reminder): fällig ab ihrem Zeitpunkt bis höchstens
+ * CATCH_UP_MINUTES danach — unabhängig vom Familien-Vorlauf.
+ *
+ * Termine: nur mit Vorlauf (leadMinutes, null = aus), keine ganztägigen und
+ * keine Ereignisse (Geburtstage, Feiertage). Fällig ab dem
+ * Erinnerungszeitpunkt bis höchstens CATCH_UP_MINUTES danach, aber nur
+ * solange Beginn bzw. Abfahrt noch bevorsteht.
  */
-export function isReminderDue(occ: AppointmentOccurrence, leadMinutes: number, now: Date): boolean {
+export function isReminderDue(
+  occ: AppointmentOccurrence,
+  leadMinutes: number | null,
+  now: Date
+): boolean {
   const appt = occ.appointment;
-  if (!appt.owner_id || appt.is_all_day || appt.is_event || appt.is_deleted) return false;
+  if (!appt.owner_id || appt.is_deleted || appt.telegram_notify === false) return false;
+  const t = now.getTime();
+
+  if (appt.is_reminder) {
+    const at = occ.occurrenceStart.getTime();
+    return t >= at && t - at <= CATCH_UP_MINUTES * 60_000;
+  }
+
+  if (leadMinutes == null || appt.is_all_day || appt.is_event) return false;
   const reference = reminderReference(occ).getTime();
   const at = reference - leadMinutes * 60_000;
-  const t = now.getTime();
   return t >= at && t < reference && t - at <= CATCH_UP_MINUTES * 60_000;
 }
 
 export function dueReminders(
   occurrences: AppointmentOccurrence[],
-  leadMinutes: number,
+  leadMinutes: number | null,
   now: Date
 ): AppointmentOccurrence[] {
   return occurrences.filter((occ) => isReminderDue(occ, leadMinutes, now));
@@ -76,6 +99,16 @@ function formatTime(date: Date): string {
     timeZone: APP_TIME_ZONE,
     hour: "2-digit",
     minute: "2-digit",
+  }).format(date);
+}
+
+/** "Mi., 10.06." */
+function formatDate(date: Date): string {
+  return new Intl.DateTimeFormat("de-DE", {
+    timeZone: APP_TIME_ZONE,
+    weekday: "short",
+    day: "2-digit",
+    month: "2-digit",
   }).format(date);
 }
 
@@ -98,6 +131,9 @@ export function reminderMessage(
   extra: { vehicleName?: string | null } = {}
 ): string {
   const appt = occ.appointment;
+  if (appt.is_reminder) {
+    return [`🔔 Erinnerung: ${appt.title}`, `${formatDate(occ.occurrenceStart)} · ${formatTime(occ.occurrenceStart)} Uhr`].join("\n");
+  }
   const hasTravel = appt.travel_before_min > 0;
   const reference = reminderReference(occ);
   const lines = [

@@ -71,7 +71,9 @@ function LeadTimeCard() {
           <p className="font-medium">Erinnerung vor Terminen</p>
           <p className="text-sm text-[var(--muted-foreground)]">
             Der Hauptteilnehmer bekommt vor Beginn – bzw. vor der Abfahrt, wenn eine Anfahrt eingetragen
-            ist – eine Telegram-Nachricht. Ganztägige Termine und Ereignisse ausgenommen.
+            ist – eine Telegram-Nachricht. Ganztägige Termine und Ereignisse ausgenommen. Erinnerungen
+            (Schalter „Erinnerung“ im Termin) kommen pünktlich zum eingestellten Zeitpunkt, auch wenn dieser
+            Schalter aus ist. Pro Termin lässt sich Telegram im Termin-Dialog abschalten.
           </p>
         </label>
         <Switch

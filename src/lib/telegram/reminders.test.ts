@@ -63,6 +63,41 @@ describe("isReminderDue", () => {
   });
 });
 
+describe("telegram_notify and reminders", () => {
+  it("skips appointments with telegram_notify off", () => {
+    const o = occ({ start: "2026-06-10 17:00", end: "2026-06-10 18:00", telegram_notify: false });
+    expect(isReminderDue(o, 5, d("2026-06-10 16:56"))).toBe(false);
+  });
+
+  it("sends nothing before appointments without lead time", () => {
+    const o = occ({ start: "2026-06-10 17:00", end: "2026-06-10 18:00" });
+    expect(isReminderDue(o, null, d("2026-06-10 16:56"))).toBe(false);
+  });
+
+  it("fires reminders at their time, independent of the lead", () => {
+    const o = occ({ start: "2026-06-10 17:00", end: "2026-06-10 17:15", is_reminder: true, travel_before_min: 20 });
+    expect(reminderTime(o, 30)).toEqual(d("2026-06-10 17:00"));
+    for (const lead of [null, 30]) {
+      expect(isReminderDue(o, lead, d("2026-06-10 16:59"))).toBe(false);
+      expect(isReminderDue(o, lead, d("2026-06-10 17:00"))).toBe(true);
+      expect(isReminderDue(o, lead, d("2026-06-10 17:15"))).toBe(true);
+      expect(isReminderDue(o, lead, d("2026-06-10 17:16"))).toBe(false);
+    }
+  });
+
+  it("skips reminders without owner or with telegram_notify off", () => {
+    const base = { start: "2026-06-10 17:00", end: "2026-06-10 17:15", is_reminder: true };
+    const now = d("2026-06-10 17:00");
+    expect(isReminderDue(occ({ ...base, owner_id: null }), null, now)).toBe(false);
+    expect(isReminderDue(occ({ ...base, telegram_notify: false }), null, now)).toBe(false);
+  });
+
+  it("formats reminders with title, date and time only", () => {
+    const o = occ({ title: "Müll raus", start: "2026-06-10 17:00", end: "2026-06-10 17:15", is_reminder: true, notes: "x" });
+    expect(reminderMessage(o, d("2026-06-10 17:00"))).toBe("🔔 Erinnerung: Müll raus\nMi., 10.06. · 17:00 Uhr");
+  });
+});
+
 describe("reminderMessage", () => {
   it("mentions the departure when there is travel", () => {
     const o = occ({ title: "Fußball", start: "2026-06-10 17:00", end: "2026-06-10 18:00", travel_before_min: 20 });

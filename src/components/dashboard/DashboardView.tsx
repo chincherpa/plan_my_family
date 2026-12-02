@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   AlertCircle,
   ArrowDown,
+  Bell,
   Car,
   CalendarDays,
   CalendarRange,
@@ -512,6 +513,8 @@ function DayCard({
                   <span className={past ? undefined : "text-[var(--muted-foreground)]"}>
                     {appt.is_all_day
                       ? "Ganztägig"
+                      : appt.is_reminder
+                      ? formatTime(occ.occurrenceStart)
                       : `${formatTime(occ.occurrenceStart)}–${formatTime(occ.occurrenceEnd)}`}
                   </span>
                   {ongoing && (
@@ -523,6 +526,7 @@ function DayCard({
                     </span>
                   )}
                   <span className="ml-auto flex items-center gap-1">
+                    {appt.is_reminder && <Bell className="h-3.5 w-3.5" aria-label="Erinnerung" />}
                     {appt.is_important && (
                       <AlertCircle className="h-3.5 w-3.5 text-red-600" aria-label={IMPORTANT_HINT} />
                     )}
