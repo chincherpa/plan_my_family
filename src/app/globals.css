@@ -197,3 +197,37 @@ body {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* Kalender, lesbare Ansicht: Spalten mit Mindestbreite, quer scrollbar.
+   Zeitachse bleibt links stehen, Kopfzeilen (Datum, Banner, Essen) bleiben im Bild. */
+.cal-readable {
+  --cal-chrome: 3.75rem; /* Zeitachse w-11 + Rand px-2 */
+  --pin-inset: 0.5rem;
+}
+@media (min-width: 40rem) {
+  .cal-readable {
+    --cal-chrome: 5.5rem; /* w-14 + px-4 */
+    --pin-inset: 1rem;
+  }
+}
+.cal-readable .cal-pin {
+  position: sticky;
+  left: var(--pin-inset);
+  width: min(100%, calc(100cqw - 2 * var(--pin-inset)));
+}
+.cal-readable .cal-gutter {
+  position: sticky;
+  left: 0;
+  z-index: 35;
+  background: var(--background);
+  /* den Seitenrand mit abdecken, sonst blitzen dort die Spalten durch */
+  box-sizing: content-box;
+  margin-left: calc(-1 * var(--pin-inset));
+  padding-left: var(--pin-inset);
+}
+/* Innerhalb eines aufgeklappten Tages (px-1 + Rahmen) */
+.cal-readable .cal-pin-nested {
+  position: sticky;
+  left: calc(var(--pin-inset) + 0.3125rem);
+  width: min(100%, calc(100cqw - 2 * var(--pin-inset) - 0.625rem));
+}
