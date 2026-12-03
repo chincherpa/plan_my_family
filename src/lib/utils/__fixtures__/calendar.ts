@@ -82,6 +82,7 @@ export function appointment(
     is_important: false,
     is_reminder: false,
     telegram_notify: true,
+    is_at_home: false,
     created_at: d("2026-01-01").toISOString(),
     participants: [],
     ...rest,

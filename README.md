@@ -13,7 +13,8 @@ Familienmitglied, plus die Spalten „Alle" (Familienausflüge) und „Ereigniss
   Mittag- und Abendessen des Tages. Der Tag lässt sich wie im Kalender wechseln (Pfeile, „Heute“,
   Datumsauswahl, Tasten ←/→/T/D); gestartet wird immer mit heute.
 - **Aufsichtsprüfung** — Mitglieder mit „kann nicht alleine sein" werden markiert,
-  sobald kein erziehungsberechtigtes Mitglied verfügbar ist.
+  sobald kein erziehungsberechtigtes Mitglied verfügbar ist. Termine mit „Findet zuhause statt“
+  (Migration 033) zählen dabei nicht als Abwesenheit — Kinder ohne eigenen Termin gelten als beaufsichtigt.
 - **Fahrzeugkonflikte** — Doppelbuchungen eines Fahrzeugs werden inklusive
   Anfahrts- und Rückfahrtszeiten erkannt.
 - **Konflikt-Banner** — Konflikte gebündelt für die nächsten 14 Tage, mit Sprunglinks.

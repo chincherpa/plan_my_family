@@ -135,6 +135,8 @@ function isSlotSupervised(
   for (const guardian of guardians) {
     const guardianOccs = occurrences.filter(
       (occ) =>
+        // A guardian whose appointment takes place at home stays present
+        !occ.appointment.is_at_home &&
         involves(occ, guardian.id) &&
         occ.travelStart < slotEnd &&
         occ.travelEnd > slotStart

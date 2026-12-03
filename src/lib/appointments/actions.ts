@@ -42,6 +42,7 @@ export function appointmentData(appt: AppointmentWithParticipants) {
     is_important: appt.is_important ?? false,
     is_reminder: appt.is_reminder ?? false,
     telegram_notify: appt.telegram_notify ?? true,
+    is_at_home: appt.is_at_home ?? false,
   };
 }
 

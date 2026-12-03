@@ -245,3 +245,40 @@ describe("getWarningsForMember", () => {
     expect(getWarningsForMember("mama", all)).toEqual([]);
   });
 });
+
+describe("checkGuardianWarnings — appointments at home", () => {
+  const homeOffice = (owner = "mama") =>
+    occurrence(
+      appointment({
+        owner_id: owner,
+        title: "Homeoffice",
+        start: "2026-06-02 09:00",
+        end: "2026-06-02 11:00",
+        is_at_home: true,
+      })
+    );
+
+  it("does not warn while the only guardian's appointment takes place at home", () => {
+    expect(ranges([mama, tim], [homeOffice()])).toEqual([]);
+  });
+
+  it("still warns for the part of an overlapping appointment away from home", () => {
+    const away = occurrence(
+      appointment({ owner_id: "mama", start: "2026-06-02 10:00", end: "2026-06-02 12:00" })
+    );
+    expect(ranges([mama, tim], [homeOffice(), away])).toEqual(["2026-06-02 10:00–12:00"]);
+  });
+
+  it("does not make a non-guardian's home appointment count as supervision", () => {
+    const papaAway = occurrence(
+      appointment({ owner_id: "papa", start: "2026-06-02 09:00", end: "2026-06-02 11:00" })
+    );
+    const mamaAway = occurrence(
+      appointment({ owner_id: "mama", start: "2026-06-02 09:00", end: "2026-06-02 11:00" })
+    );
+    // Lea has a home appointment of her own — that supervises Lea, not Tim
+    expect(ranges([mama, papa, tim, lea], [papaAway, mamaAway, homeOffice("lea")])).toEqual([
+      "2026-06-02 09:00–11:00",
+    ]);
+  });
+});
