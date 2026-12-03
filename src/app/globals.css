@@ -231,3 +231,24 @@ body {
   left: calc(var(--pin-inset) + 0.3125rem);
   width: min(100%, calc(100cqw - 2 * var(--pin-inset) - 0.625rem));
 }
+
+/* Ereignis-/Ferien-Leiste rechts: kompakt senkrechte Schrift, lesbar waagerecht */
+.cal-sidebar-label {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+}
+.cal-sidebar-compact .cal-sidebar-label {
+  display: none;
+}
+.cal-readable .cal-sidebar {
+  max-width: none;
+  padding: 0.25rem;
+}
+.cal-readable .cal-sidebar-label {
+  display: block;
+  writing-mode: horizontal-tb;
+  text-align: center;
+  line-height: 1.2;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}

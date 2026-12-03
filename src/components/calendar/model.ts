@@ -69,6 +69,8 @@ export function placementsFor(
 export const MAX_SIDE_BARS = 3;
 /** Width of one side bar slot in px (bar + gap). */
 export const SIDE_BAR_SLOT_PX = 26;
+/** Slot width in the readable view: wide enough for horizontal labels. */
+export const READABLE_SIDE_SLOT_PX = 72;
 
 /** One vertical bar at the right edge of a day: a school holiday or an Ereignis. */
 export interface SideBarItem {
@@ -109,8 +111,8 @@ export function sideBarItems(data: DayData, schoolHolidays: SchoolHoliday[]): Si
 }
 
 /** Gutter width for `slots` side bars; 0 when no day in view needs one. */
-export function sideGutterWidth(slots: number): number {
-  return slots > 0 ? slots * SIDE_BAR_SLOT_PX + 2 : 0;
+export function sideGutterWidth(slots: number, slotPx: number = SIDE_BAR_SLOT_PX): number {
+  return slots > 0 ? slots * slotPx + 2 : 0;
 }
 
 /** Mindestbreite einer Personen-Spalte in der lesbaren Ansicht. */
@@ -126,10 +128,11 @@ export function parseColumnMode(value: string | null | undefined): ColumnMode {
   return value === "compact" ? "compact" : "readable";
 }
 
-/** Breite, die Spalten samt Seitenleiste in der lesbaren Ansicht mindestens brauchen (ohne Zeitachse/Ränder). */
+/** Breite, die Spalten samt Ereignis-Leiste in der lesbaren Ansicht mindestens brauchen (ohne Zeitachse/Ränder). */
 export function readableGridWidth(columnCount: number, sideSlots: number): number {
-  if (columnCount <= 0) return sideGutterWidth(sideSlots);
-  return columnCount * READABLE_COLUMN_PX + (columnCount - 1) * COLUMN_GAP_PX + sideGutterWidth(sideSlots);
+  const side = sideGutterWidth(sideSlots, READABLE_SIDE_SLOT_PX);
+  if (columnCount <= 0) return side;
+  return columnCount * READABLE_COLUMN_PX + (columnCount - 1) * COLUMN_GAP_PX + side;
 }
 
 export function dayBounds(day: Date): [Date, Date] {
