@@ -344,7 +344,7 @@ export function UpcomingDay({
             onToggle();
           }
         }}
-        className="mb-2 flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl px-2 py-1 hover:bg-[var(--accent)]"
+        className={`${expanded ? "cal-pin-nested" : "cal-pin"} mb-2 flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl px-2 py-1 hover:bg-[var(--accent)]`}
       >
         <ChevronRight
           className={`w-4 h-4 shrink-0 text-[var(--muted-foreground)] transition-transform ${expanded ? "rotate-90" : ""}`}

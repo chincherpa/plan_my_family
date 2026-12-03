@@ -105,7 +105,7 @@ export default function DayTimeline({
   return (
     <div className="relative flex" style={{ height }}>
       {/* Hour labels */}
-      <div className={`${TIME_GUTTER} relative shrink-0`}>
+      <div className={`${TIME_GUTTER} cal-gutter relative shrink-0`}>
         {hours.map((h, i) => (
           <span
             key={h}

@@ -113,6 +113,25 @@ export function sideGutterWidth(slots: number): number {
   return slots > 0 ? slots * SIDE_BAR_SLOT_PX + 2 : 0;
 }
 
+/** Mindestbreite einer Personen-Spalte in der lesbaren Ansicht. */
+export const READABLE_COLUMN_PX = 96;
+/** Abstand zwischen den Spalten (Tailwind gap-1). */
+const COLUMN_GAP_PX = 4;
+
+/** "readable": Spalten haben eine Mindestbreite, notfalls wird quer gescrollt. */
+export type ColumnMode = "readable" | "compact";
+
+/** Serialised form for localStorage; unknown input → "readable". */
+export function parseColumnMode(value: string | null | undefined): ColumnMode {
+  return value === "compact" ? "compact" : "readable";
+}
+
+/** Breite, die Spalten samt Seitenleiste in der lesbaren Ansicht mindestens brauchen (ohne Zeitachse/Ränder). */
+export function readableGridWidth(columnCount: number, sideSlots: number): number {
+  if (columnCount <= 0) return sideGutterWidth(sideSlots);
+  return columnCount * READABLE_COLUMN_PX + (columnCount - 1) * COLUMN_GAP_PX + sideGutterWidth(sideSlots);
+}
+
 export function dayBounds(day: Date): [Date, Date] {
   const end = new Date(day);
   end.setDate(end.getDate() + 1);
