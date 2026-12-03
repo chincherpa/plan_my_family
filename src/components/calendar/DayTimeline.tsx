@@ -13,7 +13,7 @@ import {
   TENTATIVE_OPACITY,
   placementsFor,
   sideBarItems,
-  sideGutterWidth,
+  SIDE_BAR_SLOT_PX,
   type Column,
   type DayData,
 } from "./model";
@@ -162,8 +162,16 @@ export default function DayTimeline({
 
 /** Empty right-hand gutter, so rows without bars stay aligned with the timeline. */
 export function SideGutter({ slots }: { slots: number }) {
-  const width = sideGutterWidth(slots);
-  return width > 0 ? <div className="shrink-0" style={{ width }} /> : null;
+  const width = sideGutterCss(slots);
+  return width ? <div className="shrink-0" style={{ width }} /> : null;
+}
+
+/**
+ * Gutter width as CSS: the slot width comes from `--side-slot`, which the
+ * readable calendar view widens so the bar labels can run horizontally.
+ */
+function sideGutterCss(slots: number): string | null {
+  return slots > 0 ? `calc(${slots} * var(--side-slot, ${SIDE_BAR_SLOT_PX}px) + 2px)` : null;
 }
 
 /**
@@ -183,8 +191,8 @@ export function SideBars({
   onOpen: (occ: AppointmentOccurrence) => void;
 }) {
   const schoolHolidays = useDataStore((s) => s.schoolHolidays);
-  const width = sideGutterWidth(slots);
-  if (width === 0) return null;
+  const width = sideGutterCss(slots);
+  if (!width) return null;
   const items = sideBarItems(data, schoolHolidays);
   const overflow = items.length > slots ? items.slice(slots - 1) : [];
   const shown = overflow.length > 0 ? items.slice(0, slots - 1) : items;
@@ -194,7 +202,8 @@ export function SideBars({
       {shown.map((item) => (
         <SideBar
           key={item.key}
-          label={compact ? null : item.label}
+          label={item.label}
+          compact={compact}
           title={item.title}
           color={item.color}
           onClick={item.occ ? () => onOpen(item.occ!) : undefined}
@@ -202,7 +211,8 @@ export function SideBars({
       ))}
       {overflow.length > 0 && (
         <SideBar
-          label={compact ? null : `+${overflow.length}`}
+          label={`+${overflow.length}`}
+          compact={compact}
           title={overflow.map((i) => i.title).join("\n")}
           color={overflow[0].color}
         />
@@ -213,28 +223,28 @@ export function SideBars({
 
 function SideBar({
   label,
+  compact,
   title,
   color,
   onClick,
 }: {
-  label: string | null;
+  label: string;
+  /** Compact day rows: colour only, the label shows in the readable view alone */
+  compact: boolean;
   title: string;
   color: string;
   onClick?: () => void;
 }) {
-  const className = `flex h-full min-h-0 flex-1 max-w-6 items-center justify-center overflow-hidden rounded-lg ${
-    label ? "py-2" : ""
+  const className = `cal-sidebar flex h-full min-h-0 flex-1 max-w-6 items-center justify-center overflow-hidden rounded-lg ${
+    compact ? "cal-sidebar-compact" : "py-2"
   } ${onClick ? "cursor-pointer hover:brightness-95" : "cursor-default"}`;
   const style = {
     backgroundColor: hexToRgba(color, 0.22),
     color,
     boxShadow: `inset 0 0 0 1px ${hexToRgba(color, 0.45)}`,
   };
-  const content = label && (
-    <span
-      className="text-[11px] font-semibold leading-none tracking-wider"
-      style={{ writingMode: "vertical-rl", textOrientation: "upright" }}
-    >
+  const content = (
+    <span className="cal-sidebar-label text-[11px] font-semibold leading-none tracking-wider">
       {label}
     </span>
   );

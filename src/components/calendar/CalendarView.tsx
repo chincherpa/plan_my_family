@@ -45,6 +45,7 @@ import {
   buildDayData,
   parseColumnMode,
   parseDayFilter,
+  READABLE_SIDE_SLOT_PX,
   readableGridWidth,
   sideBarItems,
   upcomingDays,
@@ -267,6 +268,9 @@ export default function CalendarView({ initialDay }: { initialDay?: string } = {
     viewWidth > 0 && viewWidth < gridMinWidth + (window.matchMedia("(min-width: 40rem)").matches ? 88 : 60);
   const readable = columnMode === "readable" && columnsTooNarrow;
   const readableStyle = readable ? { minWidth: `calc(${gridMinWidth}px + var(--cal-chrome))` } : undefined;
+  const sideSlotStyle = readable
+    ? ({ "--side-slot": `${READABLE_SIDE_SLOT_PX}px` } as React.CSSProperties)
+    : undefined;
 
   const mealsByDate = useMemo(() => new Map(meals.map((m) => [m.date, m])), [meals]);
 
@@ -395,6 +399,7 @@ export default function CalendarView({ initialDay }: { initialDay?: string } = {
         className={`h-full overflow-y-auto [container-type:inline-size] ${
           readable ? "cal-readable overflow-x-auto" : "overflow-x-hidden"
         }`}
+        style={sideSlotStyle}
       >
         {/* Sticky top: date, navigation, conflicts, column names */}
         <div className="sticky top-0 z-40 bg-[var(--background)]/95 backdrop-blur px-2 sm:px-4 pt-3" style={readableStyle}>
