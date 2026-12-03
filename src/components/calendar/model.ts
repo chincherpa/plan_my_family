@@ -69,8 +69,8 @@ export function placementsFor(
 export const MAX_SIDE_BARS = 3;
 /** Width of one side bar slot in px (bar + gap). */
 export const SIDE_BAR_SLOT_PX = 26;
-/** Slot width in the readable view: wide enough for horizontal labels. */
-export const READABLE_SIDE_SLOT_PX = 72;
+/** Slot width in the readable view: wide enough for sideways (rotated) labels. */
+export const READABLE_SIDE_SLOT_PX = 36;
 
 /** One vertical bar at the right edge of a day: a school holiday or an Ereignis. */
 export interface SideBarItem {

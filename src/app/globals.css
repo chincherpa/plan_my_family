@@ -232,7 +232,7 @@ body {
   width: min(100%, calc(100cqw - 2 * var(--pin-inset) - 0.625rem));
 }
 
-/* Ereignis-/Ferien-Leiste rechts: kompakt senkrechte Schrift, lesbar waagerecht */
+/* Ereignis-/Ferien-Leiste rechts: kompakt gestapelte Buchstaben, lesbar gedrehte Schrift */
 .cal-sidebar-label {
   writing-mode: vertical-rl;
   text-orientation: upright;
@@ -246,9 +246,8 @@ body {
 }
 .cal-readable .cal-sidebar-label {
   display: block;
-  writing-mode: horizontal-tb;
-  text-align: center;
-  line-height: 1.2;
+  /* gedrehte statt gestapelter Buchstaben: liest sich wie normaler Text */
+  text-orientation: mixed;
+  white-space: nowrap;
   letter-spacing: normal;
-  overflow-wrap: anywhere;
 }

@@ -8,6 +8,7 @@ import {
   Car,
   CalendarDays,
   CalendarRange,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Hourglass,
@@ -75,6 +76,7 @@ export default function DashboardView() {
   const todayMs = startOfDay(now).getTime();
   const today = useMemo(() => new Date(todayMs), [todayMs]);
   const [mealEdit, setMealEdit] = useState<MealType | null>(null);
+  const [appointmentsOpen, setAppointmentsOpen] = useState(true);
   // Gewählter Tag; null = heute (folgt dann auch Mitternacht)
   const [pickedDay, setPickedDay] = useState<Date | null>(null);
   const day = pickedDay ?? today;
@@ -89,6 +91,10 @@ export default function DashboardView() {
   }, [appointments, schoolHolidays, day]);
 
   const byMember = useMemo(() => appointmentsByMember(dayData, members), [dayData, members]);
+  // Ein Termin mit Teilnehmern steht in mehreren Karten — für die Anzahl nur einmal zählen
+  const appointmentCount = new Set(
+    [byMember.family, ...byMember.members.map((m) => m.entries)].flat().map((e) => e.occ.key)
+  ).size;
   const events = dayData.banner.filter((occ) => occ.appointment.is_event);
   const holidays = holidaysOn(dayKey, schoolHolidays);
   const meal = meals.find((m) => m.date === dayKey);
@@ -271,9 +277,20 @@ export default function DashboardView() {
         )}
 
         <h2 className="mb-2 mt-6 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
-          Termine {dayLabel}
+          <button
+            type="button"
+            onClick={() => setAppointmentsOpen((o) => !o)}
+            aria-expanded={appointmentsOpen}
+            className="-mx-1 flex items-center gap-1 rounded-md px-1 py-0.5 uppercase tracking-wide hover:bg-[var(--accent)] hover:text-[var(--foreground)]"
+          >
+            <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", !appointmentsOpen && "-rotate-90")} />
+            Termine {dayLabel}
+            {!appointmentsOpen && appointmentCount > 0 && (
+              <span className="normal-case tracking-normal font-normal">· {appointmentCount}</span>
+            )}
+          </button>
         </h2>
-        {members.length === 0 ? (
+        {!appointmentsOpen ? null : members.length === 0 ? (
           <p className="text-sm text-[var(--muted-foreground)]">
             Noch keine Familienmitglieder angelegt.
           </p>
