@@ -134,6 +134,8 @@ export interface Database {
           is_reminder: boolean;
           /** Telegram-Benachrichtigung für diesen Termin / diese Erinnerung */
           telegram_notify: boolean;
+          /** Findet zuhause statt — Erziehungsberechtigte gelten als anwesend */
+          is_at_home: boolean;
           created_at: string;
         };
         Insert: {
@@ -162,6 +164,7 @@ export interface Database {
           is_important?: boolean;
           is_reminder?: boolean;
           telegram_notify?: boolean;
+          is_at_home?: boolean;
           created_at?: string;
         };
         Update: {
@@ -190,6 +193,7 @@ export interface Database {
           is_important?: boolean;
           is_reminder?: boolean;
           telegram_notify?: boolean;
+          is_at_home?: boolean;
           created_at?: string;
         };
         Relationships: [];

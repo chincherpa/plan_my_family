@@ -1,6 +1,6 @@
 "use client";
 import { useState, useMemo, useRef } from "react";
-import { Trash2, Copy, Repeat, Car, Users, Clock, AlertTriangle, Bell, Send, ChevronDown, SlidersHorizontal } from "lucide-react";
+import { Trash2, Copy, Repeat, Car, Users, Clock, AlertTriangle, Bell, Send, ChevronDown, SlidersHorizontal, House } from "lucide-react";
 import { RRule, Weekday, type ByWeekday } from "rrule";
 import { createClient } from "@/lib/supabase/client";
 import { useDataStore } from "@/lib/store/dataStore";
@@ -320,6 +320,8 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
   const [customDays, setCustomDays] = useState<number[]>(initialRecurrence.days);
   const [isTentative, setIsTentative] = useState(existingAppt?.is_tentative ?? false);
   const [isImportant, setIsImportant] = useState(existingAppt?.is_important ?? false);
+  // Zuhause: Erziehungsberechtigte bleiben für die Aufsichtsprüfung anwesend
+  const [isAtHome, setIsAtHome] = useState(existingAppt?.is_at_home ?? false);
   // Erinnerung: nur Titel, Person, Datum und Uhrzeit
   const [isReminder, setIsReminder] = useState(existingAppt?.is_reminder ?? false);
   const [telegramNotify, setTelegramNotify] = useState(existingAppt?.telegram_notify ?? true);
@@ -337,6 +339,7 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
     !reminder && !isEvent && isAllFamily && "Alle",
     !reminder && !isEvent && isTentative && "Noch nicht zugesagt",
     !reminder && isImportant && "Wichtig",
+    !reminder && !isEvent && isAtHome && "Zuhause",
   ].filter((o): o is string => !!o);
   const [skipSchoolHolidays, setSkipSchoolHolidays] = useState(
     existingAppt?.skip_school_holidays ?? false
@@ -581,6 +584,7 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
       // Ereignisse (Geburtstag, Feiertag …) brauchen keine Zusage
       is_tentative: !isEvent && isTentative,
       is_important: isImportant,
+      is_at_home: !isEvent && isAtHome,
       is_reminder: false,
       telegram_notify: telegramNotify,
     };
@@ -725,6 +729,7 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
           skip_school_holidays: false,
           is_tentative: false,
           is_important: false,
+          is_at_home: false,
           is_reminder: true,
           telegram_notify: telegramNotify,
         },
@@ -1034,6 +1039,19 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
               <Label title="Wird auf der Startseite rot umrahmt">Wichtig</Label>
               <Switch checked={isImportant} onCheckedChange={setIsImportant} />
             </div>
+
+            {!isEvent && (
+              <div className="flex items-center gap-2">
+                <Label
+                  className="flex items-center gap-1.5"
+                  title="Kinder, die nicht alleine sein können und keinen eigenen Termin haben, gelten während des Termins als beaufsichtigt"
+                >
+                  <House className="w-3.5 h-3.5" />
+                  Findet zuhause statt
+                </Label>
+                <Switch checked={isAtHome} onCheckedChange={setIsAtHome} />
+              </div>
+            )}
             </>)}
           </div>
           )}
