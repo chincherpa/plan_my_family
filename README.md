@@ -15,6 +15,12 @@ Familienmitglied, plus die Spalten „Alle" (Familienausflüge) und „Ereigniss
 - **Aufsichtsprüfung** — Mitglieder mit „kann nicht alleine sein" werden markiert,
   sobald kein erziehungsberechtigtes Mitglied verfügbar ist. Termine mit „Findet zuhause statt“
   (Migration 033) zählen dabei nicht als Abwesenheit — Kinder ohne eigenen Termin gelten als beaufsichtigt.
+- **Orte** — Termine haben ein optionales Feld „Ort“ (Migration 034). Ein Klick darauf öffnet den
+  Ort in Google Maps, daneben startet ein Pfeil die Route; im Formular gibt es zusätzlich eine
+  aufklappbare Kartenvorschau. Beim Anlegen wird der Ort vom letzten Termin mit gleichem Titel
+  übernommen („Zahnarzt“ → Praxisadresse, mit „Rückgängig“), beim Tippen werden bekannte Orte
+  nach Häufigkeit vorgeschlagen. Auch Telegram-Erinnerungen, iCal-/CSV-Import (`LOCATION` bzw.
+  `location`) und Termine per Sprache kennen den Ort.
 - **Fahrzeugkonflikte** — Doppelbuchungen eines Fahrzeugs werden inklusive
   Anfahrts- und Rückfahrtszeiten erkannt.
 - **Konflikt-Banner** — Konflikte gebündelt für die nächsten 14 Tage, mit Sprunglinks.

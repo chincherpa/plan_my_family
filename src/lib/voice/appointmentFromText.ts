@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizeLocation } from "@/lib/appointments/location";
 
 /**
  * Sprache → Termin: Ein transkribierter Text wird von Claude in Titel, Datum
@@ -61,7 +62,11 @@ export const ExtractionSchema = z.object({
     .string()
     .nullable()
     .describe("Name des Familienmitglieds, um das es geht — exakt aus der Liste. Sonst null."),
-  notes: z.string().nullable().describe("Weitere Details aus dem Text (Ort, Mitbringen …), sonst null."),
+  location: z
+    .string()
+    .nullable()
+    .describe("Ort oder Adresse, wenn genannt ('in der Praxis Dr. Müller', 'Hauptstraße 5'), sonst null."),
+  notes: z.string().nullable().describe("Weitere Details aus dem Text (Mitbringen …), sonst null."),
 });
 
 export type Extraction = z.infer<typeof ExtractionSchema>;
@@ -84,6 +89,7 @@ export interface CheckedAppointment {
   endTime: string | null;
   allDay: boolean;
   person: string | null;
+  location: string | null;
   notes: string | null;
   /** UTC-Zeitpunkte für `start_time` / `end_time`. */
   start: Date;
@@ -200,6 +206,7 @@ export function checkExtraction(raw: Extraction): CheckResult {
       endTime: allDay ? null : endTime,
       allDay,
       person: blankToNull(raw.person),
+      location: normalizeLocation(raw.location),
       notes: blankToNull(raw.notes),
       start,
       end,

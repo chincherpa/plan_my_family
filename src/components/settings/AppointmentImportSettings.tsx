@@ -407,7 +407,7 @@ export default function AppointmentImportSettings() {
                   <li><code>owner</code> — Name des Familienmitglieds; <code>participants</code> — weitere Teilnehmer, mit <code>|</code> getrennt, ein <code>*</code> dahinter markiert die Aufsichtsperson (<code>Ben|Clara*</code>)</li>
                   <li><code>repeat</code> — <code>daily</code>, <code>weekdays</code>, <code>weekend</code>, <code>weekly</code>, <code>biweekly</code>, <code>monthly</code>, <code>yearly</code> oder ein RRULE-Text aus einem iCal-Export</li>
                   <li><code>repeatInterval</code>, <code>repeatDays</code> (<code>MO|WE</code>), <code>repeatUntil</code> / <code>repeatCount</code>, <code>repeatSkip</code> (ausgefallene Tage, mit <code>|</code> getrennt)</li>
-                  <li><code>notes</code>, <code>vehicle</code>, <code>travelBefore</code>, <code>travelAfter</code> (Minuten)</li>
+                  <li><code>location</code> (Ort, Adresse), <code>notes</code>, <code>vehicle</code>, <code>travelBefore</code>, <code>travelAfter</code> (Minuten)</li>
                 </ul>
                 <pre className="max-h-72 overflow-auto rounded-md bg-[var(--muted)] p-3 text-xs text-[var(--foreground)]">
                   {templateText}

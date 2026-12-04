@@ -8,8 +8,8 @@ const SYSTEM_PROMPT = `Du bist der Sprachassistent eines Familienkalenders. Du b
 - "query": Der Satz fragt nach bestehenden Einträgen ("Wann ist der nächste Geburtstag?", "Was steht am Freitag an?", "Nächster Termin für Jack").
 - "unclear": weder noch (Smalltalk, nicht verständlich).
 
-Bei "create" füllst du die Termin-Felder (title, date, start_time, end_time, all_day, person, notes) und setzt query auf null.
-Bei "query" füllst du query und setzt title, date, start_time, end_time, person und notes auf null und all_day auf false.
+Bei "create" füllst du die Termin-Felder (title, date, start_time, end_time, all_day, person, location, notes) und setzt query auf null.
+Bei "query" füllst du query und setzt title, date, start_time, end_time, person, location und notes auf null und all_day auf false.
 Bei "unclear" sind alle Felder null bzw. all_day false.
 
 Regeln für Termine:
@@ -17,7 +17,8 @@ Regeln für Termine:
 - Löse relative Angaben ("morgen", "übermorgen", "nächsten Dienstag", "am 3.") anhand des mitgelieferten heutigen Datums auf. Liegt ein Wochentag ohne "nächste" in der laufenden Woche schon zurück, ist der nächste dieses Namens gemeint.
 - Uhrzeiten im 24-Stunden-Format. "halb drei" am Nachmittag ist 14:30; ohne Hinweis auf Vor- oder Nachmittag wähle die im Alltag plausible Zeit (Arzttermin "um 3" → 15:00).
 - Ist eine Dauer genannt ("eine Stunde", "90 Minuten"), berechne end_time daraus.
-- Der Titel ist kurz und ohne Datum, Uhrzeit oder Personennamen ("Zahnarzt", "Elternabend").
+- Der Titel ist kurz und ohne Datum, Uhrzeit, Ort oder Personennamen ("Zahnarzt", "Elternabend").
+- location nur, wenn ein Ort oder eine Adresse genannt ist ("bei Dr. Müller in der Hauptstraße 5" → "Dr. Müller, Hauptstraße 5"), sonst null.
 
 Regeln für Fragen (query):
 - category: "birthday" bei Geburtstagen, "anniversary" bei anderen Jahrestagen (Hochzeitstag, Gedenktag), "appointment" bei normalen Terminen, "event" bei Ereignissen wie Feiertagen oder Ferien, "any" bei allgemeinen Fragen ("Was steht an?").

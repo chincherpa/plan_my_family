@@ -9,6 +9,7 @@
  */
 import { RRule, type Options as RRuleOptions } from "rrule";
 import { localDateStr } from "@/lib/utils";
+import { normalizeLocation } from "@/lib/appointments/location";
 import { occurrenceDateKey, ruleAnchor } from "@/lib/utils/recurrence";
 import type {
   AppointmentWithParticipants,
@@ -31,7 +32,7 @@ const MAX_DURATION_MIN = 14 * 24 * 60;
 /** Spalten der CSV-Datei, in der Reihenfolge der Vorlage. */
 export const CSV_COLUMNS = [
   "title", "start", "end", "duration", "allDay", "event", "everyone", "reminder", "owner",
-  "participants", "notes", "vehicle", "travelBefore", "travelAfter",
+  "participants", "location", "notes", "vehicle", "travelBefore", "travelAfter",
   "repeat", "repeatInterval", "repeatDays", "repeatUntil", "repeatCount", "repeatSkip",
 ] as const;
 
@@ -217,6 +218,8 @@ export interface ImportEntry {
   reminder: boolean;
   owner: string | null;
   participants: { name: string; supervisor: boolean }[];
+  /** Ort (Adresse/Name) */
+  location: string | null;
   notes: string | null;
   travelBefore: number;
   travelAfter: number;
@@ -228,7 +231,7 @@ export interface ImportEntry {
 
 const KNOWN_KEYS = new Set([
   "title", "start", "end", "duration", "allDay", "event", "everyone", "reminder", "owner",
-  "participants", "notes", "travelBefore", "travelAfter", "vehicle", "repeat",
+  "participants", "location", "notes", "travelBefore", "travelAfter", "vehicle", "repeat",
 ]);
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -314,6 +317,7 @@ export function normalizeEntry(raw: unknown, index: number): ImportEntry {
     reminder: false,
     owner: null,
     participants: [],
+    location: null,
     notes: null,
     travelBefore: 0,
     travelAfter: 0,
@@ -437,6 +441,10 @@ export function normalizeEntry(raw: unknown, index: number): ImportEntry {
     if (minutes === null) entry.errors.push(`"${key}" muss eine ganze Zahl Minuten sein (0 bis ${MAX_TRAVEL_MIN}).`);
     else entry[key] = minutes;
   }
+  if (raw.location !== undefined && raw.location !== null) {
+    if (typeof raw.location !== "string") entry.errors.push('"location" muss Text sein.');
+    else entry.location = normalizeLocation(raw.location);
+  }
   if (raw.notes !== undefined && raw.notes !== null) {
     if (typeof raw.notes !== "string") entry.errors.push('"notes" muss Text sein.');
     else entry.notes = raw.notes.trim() || null;
@@ -498,11 +506,13 @@ function applyReminderRules(entry: ImportEntry, hasRepeat: boolean) {
   }
   if (entry.participants.length > 0) dropped.push("Teilnehmer");
   if (entry.notes) dropped.push("Notizen");
+  if (entry.location) dropped.push("Ort");
   if (entry.vehicle) dropped.push("Fahrzeug");
   if (entry.travelBefore > 0 || entry.travelAfter > 0) dropped.push("Anfahrt/Rückfahrt");
   if (dropped.length > 0) entry.warnings.push(`${dropped.join(", ")} bei Erinnerungen ignoriert.`);
   entry.participants = [];
   entry.notes = null;
+  entry.location = null;
   entry.vehicle = null;
   entry.travelBefore = 0;
   entry.travelAfter = 0;
@@ -579,6 +589,7 @@ export function toReminderEntries(entries: ImportEntry[], options: ReminderOptio
         everyone: false,
         reminder: true,
         participants: [],
+        location: null,
         notes: null,
         travelBefore: 0,
         travelAfter: 0,
@@ -842,6 +853,7 @@ export type AppointmentPayload = {
   family_id: string;
   title: string;
   notes: string | null;
+  location: string | null;
   owner_id: string | null;
   is_all_family: boolean;
   is_event: boolean;
@@ -976,6 +988,7 @@ export function resolveEntries(entries: ImportEntry[], ctx: ImportContext): Reso
         family_id: ctx.familyId,
         title: entry.title,
         notes: entry.notes,
+        location: entry.reminder ? null : entry.location,
         owner_id: entry.everyone || entry.event ? null : ownerId,
         is_all_family: entry.everyone,
         is_event: entry.event,

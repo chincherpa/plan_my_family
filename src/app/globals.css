@@ -184,9 +184,18 @@ body {
 .dice-spin {
   animation: dice-spin 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+/* Termin: Ort automatisch vom letzten Termin übernommen */
+@keyframes location-glow {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 55%, transparent); }
+  100% { box-shadow: 0 0 0 8px transparent; }
+}
+.location-glow {
+  animation: location-glow 900ms ease-out 2;
+}
 @media (prefers-reduced-motion: reduce) {
   .dish-pop,
-  .dice-spin {
+  .dice-spin,
+  .location-glow {
     animation: none;
   }
 }

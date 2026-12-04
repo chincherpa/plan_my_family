@@ -23,6 +23,8 @@ import { hexToRgba } from "@/lib/utils";
 import { buildRecurrenceRule, occurrenceDateKey } from "@/lib/utils/recurrence";
 import { Checkbox } from "@/components/ui/checkbox";
 import AppointmentTips from "./AppointmentTips";
+import LocationField, { type LocationAutofill } from "./LocationField";
+import { lastLocationForTitle, normalizeLocation } from "@/lib/appointments/location";
 import LinkedTodos from "@/components/todos/LinkedTodos";
 import {
   deleteOccurrence,
@@ -265,6 +267,11 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
   // Form state
   const [title, setTitle] = useState(existingAppt?.title ?? "");
   const [notes, setNotes] = useState(existingAppt?.notes ?? "");
+  const [location, setLocation] = useState(existingAppt?.location ?? "");
+  /** Ort automatisch vom letzten Termin mit gleichem Titel übernommen (nur neue Termine) */
+  const [locationAutofill, setLocationAutofill] = useState<LocationAutofill | null>(null);
+  /** Ort selbst eingetragen → nicht mehr automatisch überschreiben */
+  const locationTouched = useRef(false);
   const [ownerId, setOwnerId] = useState<string>(initial.ownerId);
   const [isAllFamily, setIsAllFamily] = useState(
     existingAppt ? existingAppt.is_all_family : formMemberId === "all"
@@ -425,9 +432,40 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
       .slice(0, 6);
   }, [title, titleFocused, knownTitles, storedAppt]);
 
+  /**
+   * Neuer Termin: Ort vom letzten Termin mit gleichem Titel übernehmen
+   * („Zahnarzt“ → Praxisadresse). Passt der Titel nicht mehr, verschwindet
+   * ein automatisch eingetragener Ort wieder; selbst eingetragene bleiben.
+   */
+  function syncLocationFromTitle(nextTitle: string) {
+    if (storedAppt || locationTouched.current) return;
+    const hit = lastLocationForTitle(nextTitle, appointments);
+    if (hit) {
+      setLocation(hit.location);
+      setLocationAutofill({ title: hit.from.title.trim(), start_time: hit.from.start_time });
+    } else if (locationAutofill) {
+      setLocation("");
+      setLocationAutofill(null);
+    }
+  }
+
+  function handleLocationChange(value: string) {
+    setLocation(value);
+    setLocationAutofill(null);
+    locationTouched.current = value.trim() !== "";
+  }
+
+  function undoLocationAutofill() {
+    setLocation("");
+    setLocationAutofill(null);
+    // Bis der Nutzer selbst etwas einträgt, nicht erneut automatisch füllen
+    locationTouched.current = true;
+  }
+
   /** Take title + details of a known appointment; date/time of the new one stay */
   function applySuggestion(tpl: AppointmentWithParticipants) {
     setTitle(tpl.title);
+    syncLocationFromTitle(tpl.title);
     setNotes(tpl.notes ?? "");
     setIsEvent(tpl.is_event ?? false);
     setIsReminder(tpl.is_reminder ?? false);
@@ -585,6 +623,7 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
       is_tentative: !isEvent && isTentative,
       is_important: isImportant,
       is_at_home: !isEvent && isAtHome,
+      location: normalizeLocation(location),
       is_reminder: false,
       telegram_notify: telegramNotify,
     };
@@ -730,6 +769,7 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
           is_tentative: false,
           is_important: false,
           is_at_home: false,
+          location: null,
           is_reminder: true,
           telegram_notify: telegramNotify,
         },
@@ -897,6 +937,7 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
                 onChange={(e) => {
                   setTitle(e.target.value);
                   setSuggestionIdx(-1);
+                  syncLocationFromTitle(e.target.value);
                 }}
                 onFocus={() => setTitleFocused(true)}
                 onBlur={() => setTitleFocused(false)}
@@ -946,6 +987,17 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
               )}
             </div>
           </div>
+
+          {/* Location — clickable to Google Maps, prefilled from the last appointment with this title */}
+          {!reminder && (
+            <LocationField
+              value={location}
+              onChange={handleLocationChange}
+              appointments={appointments}
+              autofill={locationAutofill}
+              onUndoAutofill={undoLocationAutofill}
+            />
+          )}
 
           {/* Toggles: reminder, telegram, all-day, event, all family … — collapsible */}
           <div className="rounded-md border border-[var(--border)]">

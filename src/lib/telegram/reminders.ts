@@ -1,3 +1,4 @@
+import { mapsDirectionsUrl } from "@/lib/appointments/location";
 import type { AppointmentOccurrence } from "@/lib/utils/recurrence";
 
 /** Zeitzone der Familie: Anzeige der Uhrzeiten und Aufklappen der Serien. */
@@ -144,6 +145,8 @@ export function reminderMessage(
   if (hasTravel) lines.push(`Abfahrt ${formatTime(occ.travelStart)} · Beginn ${formatTime(occ.occurrenceStart)}`);
   else lines.push(`Beginn ${formatTime(occ.occurrenceStart)} · Ende ${formatTime(occ.occurrenceEnd)}`);
   if (extra.vehicleName) lines.push(`Fahrzeug: ${extra.vehicleName}`);
+  const location = appt.location?.trim();
+  if (location) lines.push(`📍 ${location}`, mapsDirectionsUrl(location));
   const notes = appt.notes?.trim();
   if (notes) lines.push("", notes.length > 500 ? `${notes.slice(0, 500)}…` : notes);
   return lines.join("\n");

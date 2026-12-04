@@ -113,6 +113,13 @@ describe("reminderMessage", () => {
     expect(text).toContain("in 5 Minuten: Zahnarzt");
     expect(text).toContain("Beginn 17:00 · Ende 17:30");
     expect(text).toContain("Karte mitnehmen");
+    expect(text).not.toContain("📍");
+  });
+
+  it("adds the location with a Google Maps route link", () => {
+    const o = occ({ title: "Zahnarzt", start: "2026-06-10 17:00", end: "2026-06-10 17:30", location: " Hauptstr. 5, Berlin " });
+    const text = reminderMessage(o, d("2026-06-10 16:55"));
+    expect(text).toContain("📍 Hauptstr. 5, Berlin\nhttps://www.google.com/maps/dir/?api=1&destination=Hauptstr.%205%2C%20Berlin");
   });
 });
 

@@ -39,6 +39,7 @@ export function buildTemplateCsv(
       end: `${day(1)}T10:00`,
       owner: first,
       participants: second,
+      location: "Hauptstraße 5, Berlin",
       notes: "Versichertenkarte mitnehmen",
       vehicle,
       travelBefore: "15",

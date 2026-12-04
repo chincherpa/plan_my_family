@@ -27,7 +27,7 @@ etwas gespeichert. Zusätzlich:
 - Wird derselbe Link später erneut importiert, erkennt die Duplikatprüfung schon vorhandene
   Termine und überspringt sie — so lassen sich z. B. neue Abfuhrtermine im Januar nachladen.
 
-Übernommen werden `SUMMARY` (Titel), `DESCRIPTION` und `LOCATION` (Notizen), `DTSTART`/`DTEND`
+Übernommen werden `SUMMARY` (Titel), `DESCRIPTION` (Notizen), `LOCATION` (Ort), `DTSTART`/`DTEND`
 bzw. `DURATION` (ganztägig, UTC, mit `TZID` oder ohne Zeitzone), `RRULE`, `EXDATE` und geänderte
 Einzeltermine einer Serie (`RECURRENCE-ID`). Abgesagte Termine (`STATUS:CANCELLED`) und
 Erinnerungen (`VALARM`) werden ignoriert. Es ist ein **einmaliger Import**, kein Abo: Änderungen im
@@ -47,9 +47,9 @@ leere Zellen werden übersprungen, Spaltenreihenfolge und Groß-/Kleinschreibung
 sind egal (`travel_before` = `travelBefore`).
 
 ```csv
-title;start;end;duration;allDay;event;everyone;owner;participants;notes;vehicle;travelBefore;travelAfter;repeat;repeatInterval;repeatDays;repeatUntil;repeatCount;repeatSkip
-Zahnarzt;2026-11-10T09:00;2026-11-10T10:00;;;;;Anna;Ben;Versichertenkarte mitnehmen;Auto;15;15;;;;;;
-Training;2026-11-09T17:00;;90;;;;Ben;Anna*;;;;;weekly;;MO|WE;2026-12-20;;2026-11-11
+title;start;end;duration;allDay;event;everyone;owner;participants;location;notes;vehicle;travelBefore;travelAfter;repeat;repeatInterval;repeatDays;repeatUntil;repeatCount;repeatSkip
+Zahnarzt;2026-11-10T09:00;2026-11-10T10:00;;;;;Anna;Ben;Hauptstraße 5, Berlin;Versichertenkarte mitnehmen;Auto;15;15;;;;;;
+Training;2026-11-09T17:00;;90;;;;Ben;Anna*;;;;;;weekly;;MO|WE;2026-12-20;;2026-11-11
 ```
 
 Bis zu 2000 Termine und 2 MB pro Datei.
@@ -70,6 +70,7 @@ Bis zu 2000 Termine und 2 MB pro Datei.
 | `event` | `ja`/`nein`. Ereignis (Geburtstag, Feiertag) → Spalte „Ereignisse“, kein `owner` nötig |
 | `repeat` | Wiederholung, siehe unten |
 | `repeatInterval`, `repeatDays`, `repeatUntil`, `repeatCount`, `repeatSkip` | Feinheiten der Wiederholung, siehe unten |
+| `location` | Ort (Adresse oder Name), max. 300 Zeichen. In der App anklickbar → Google Maps |
 | `notes` | Notizen |
 | `vehicle` | Name eines Fahrzeugs (nicht bei ganztägigen Terminen und Ereignissen) |
 | `travelBefore`, `travelAfter` | Anfahrt / Rückfahrt in Minuten, 0–240 (nicht bei ganztägigen Terminen und Ereignissen) |

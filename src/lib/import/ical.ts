@@ -175,7 +175,8 @@ function eventToItem(ev: RawEvent, extraSkip: string[]): Record<string, unknown>
     return prop ? unescapeText(prop.value).trim() : "";
   };
   const location = textOf("LOCATION");
-  const notes = [textOf("DESCRIPTION"), location && `Ort: ${location}`].filter(Boolean).join("\n\n");
+  if (location) item.location = location;
+  const notes = textOf("DESCRIPTION");
   if (notes) item.notes = notes;
 
   const start = parseIcalMoment(first(ev, "DTSTART"));

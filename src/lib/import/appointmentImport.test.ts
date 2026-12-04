@@ -523,6 +523,26 @@ describe("CSV-Vorlage", () => {
   });
 });
 
+describe("Ort", () => {
+  it("reads the location column and normalizes whitespace", () => {
+    const row = resolveOne({ title: "Zahnarzt", start: "2026-12-10T09:00", owner: "Anna", location: "  Hauptstr.  5 " });
+    expect(row.status).toBe("ok");
+    expect(row.appointment?.location).toBe("Hauptstr. 5");
+  });
+
+  it("finds the column in CSV files case-insensitively", () => {
+    const parsed = parseImportCsv("Title;Start;Location\nZahnarzt;2026-12-10T09:00;Praxis Dr. Müller\n");
+    expect(parsed.fileErrors).toEqual([]);
+    expect(parsed.items[0]).toMatchObject({ title: "Zahnarzt", location: "Praxis Dr. Müller" });
+  });
+
+  it("drops the location of reminders", () => {
+    const row = resolveOne({ title: "Müll", start: "2026-12-10T19:00", reminder: true, owner: "Anna", location: "Hof" });
+    expect(row.appointment?.location).toBeNull();
+    expect(row.warnings.join(" ")).toContain("Ort");
+  });
+});
+
 describe("Erinnerungen", () => {
   it("imports a CSV reminder with fixed 15 minutes and owner", () => {
     const row = resolveOne({
