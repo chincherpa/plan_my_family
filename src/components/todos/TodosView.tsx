@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpDown, ChevronRight, Flag, GripVertical, Layers, ListTodo, Search, Trash2, X } from "lucide-react";
+import { ArrowUpDown, Flag, GripVertical, Layers, ListTodo, Search, Trash2, X } from "lucide-react";
 import {
   DndContext,
   KeyboardSensor,
@@ -45,14 +45,10 @@ import { deleteTodos, patchTodo } from "@/lib/todos/mutations";
 import type { TodoWithItems } from "@/lib/supabase/types";
 import type { AppointmentOccurrence } from "@/lib/utils/recurrence";
 import QuickAdd from "./QuickAdd";
+import GroupHeader from "./GroupHeader";
 import TodoRow from "./TodoRow";
 
 const NOTICE_MS = 4000;
-
-const TONE_CLASS: Record<NonNullable<TodoGroup["tone"]>, string> = {
-  danger: "text-[var(--destructive)]",
-  accent: "text-[var(--primary)]",
-};
 
 /** Eigene Todo-Seite: Schnelleingabe, Lastverteilung, nach Dringlichkeit gruppierte Liste. */
 export default function TodosView({ focusId }: { focusId?: string }) {
@@ -83,6 +79,25 @@ export default function TodosView({ focusId }: { focusId?: string }) {
   const maxLoad = Math.max(1, ...loads.map((l) => l.open));
 
   const { sort, groupingEnabled, groupBy, setSort, setGroupingEnabled, setGroupBy } = useTodoViewStore();
+  const collapsedGroups = useTodoViewStore((st) => st.collapsedGroups);
+  const setGroupCollapsed = useTodoViewStore((st) => st.setGroupCollapsed);
+  // Ein angesprungenes Todo (?todo=…) soll sichtbar sein, auch wenn seine Gruppe
+  // eingeklappt ist — bis jemand diese Gruppe selbst wieder einklappt.
+  const [focusReleased, setFocusReleased] = useState(false);
+
+  function holdsFocus(group: TodoGroup) {
+    return !focusReleased && !!focusId && group.todos.some((t) => t.id === focusId);
+  }
+
+  function isGroupOpen(group: TodoGroup) {
+    return !collapsedGroups.includes(group.id) || holdsFocus(group);
+  }
+
+  function toggleGroup(group: TodoGroup) {
+    const open = isGroupOpen(group);
+    if (holdsFocus(group)) setFocusReleased(true);
+    setGroupCollapsed(group.id, open);
+  }
   const manual = sort === "manual";
 
   const groups = useMemo(
@@ -313,21 +328,16 @@ export default function TodosView({ focusId }: { focusId?: string }) {
           {openGroups.map((group) => (
             <section key={group.id} className="space-y-2">
               {group.id !== "all" && (
-                <h2
-                  className={cn(
-                    "flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]",
-                    group.tone && TONE_CLASS[group.tone]
-                  )}
-                >
-                  {group.color && (
-                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: group.color }} />
-                  )}
-                  {group.label}
-                  <span className="rounded-full bg-[var(--muted)] px-1.5 text-[10px] tabular text-[var(--muted-foreground)]">
-                    {group.todos.length}
-                  </span>
-                </h2>
+                <GroupHeader
+                  label={group.label}
+                  color={group.color}
+                  tone={group.tone}
+                  count={group.todos.length}
+                  open={isGroupOpen(group)}
+                  onToggle={() => toggleGroup(group)}
+                />
               )}
+              {isGroupOpen(group) && (
               <SortableContext items={group.todos.map((t) => t.id)} strategy={verticalListSortingStrategy}>
                 {group.todos.map((todo) => (
                   <SortableTodo
@@ -342,6 +352,7 @@ export default function TodosView({ focusId }: { focusId?: string }) {
                   />
                 ))}
               </SortableContext>
+              )}
             </section>
           ))}
         </DndContext>
@@ -349,16 +360,12 @@ export default function TodosView({ focusId }: { focusId?: string }) {
         {doneGroup && (
           <section className="space-y-2 pt-2">
             <div className="flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => setShowDone(!showDone)}
-                className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-                aria-expanded={showDone}
-              >
-                <ChevronRight className={cn("h-4 w-4 transition-transform", showDone && "rotate-90")} />
-                Erledigt
-                <span className="rounded-full bg-[var(--muted)] px-1.5 text-[10px] tabular">{doneGroup.todos.length}</span>
-              </button>
+              <GroupHeader
+                label="Erledigt"
+                count={doneGroup.todos.length}
+                open={showDone}
+                onToggle={() => setShowDone(!showDone)}
+              />
               {showDone && (
                 <Button variant="ghost" size="sm" onClick={() => setConfirmClear(true)}>
                   <Trash2 className="mr-1.5 h-3.5 w-3.5" />
