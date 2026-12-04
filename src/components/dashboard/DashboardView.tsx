@@ -40,6 +40,7 @@ import type { MealType } from "@/lib/recipes/stats";
 import type { AppointmentWithParticipants, FamilyMember } from "@/lib/supabase/types";
 import AppointmentForm from "@/components/appointments/AppointmentForm";
 import TodoMiniRow from "@/components/todos/TodoMiniRow";
+import GroupHeader from "@/components/todos/GroupHeader";
 import { groupTodos, todosForDay } from "@/lib/todos/logic";
 import { useTodoViewStore } from "@/lib/store/todoViewStore";
 import MealEditDialog from "@/components/calendar/MealEditDialog";
@@ -100,7 +101,7 @@ export default function DashboardView() {
   const meal = meals.find((m) => m.date === dayKey);
   // Alle offenen Todos; oben die fälligen (Frist an diesem Tag, heute auch alles
   // Überfällige), darunter der Rest wie auf der Todo-Seite sortiert/gruppiert.
-  const { sort, groupingEnabled, groupBy } = useTodoViewStore();
+  const { sort, groupingEnabled, groupBy, collapsedGroups, setGroupCollapsed } = useTodoViewStore();
   const openTodos = todos.filter((t) => !t.is_done);
   const openTodoCount = openTodos.length;
   const dueTodos = todosForDay(todos, dayKey, isToday, now);
@@ -351,24 +352,24 @@ export default function DashboardView() {
                 {todoGroups.map((group) => (
                   <div key={group.id}>
                     {group.label && (
-                      <p
-                        className={cn(
-                          "mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)]",
-                          group.tone === "danger" && "text-[var(--destructive)]",
-                          group.tone === "accent" && "text-[var(--primary)]"
-                        )}
-                      >
-                        {group.color && (
-                          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: group.color }} />
-                        )}
-                        {group.label}
-                      </p>
+                      <GroupHeader
+                        compact
+                        className="mb-1.5"
+                        label={group.label}
+                        color={group.color}
+                        tone={group.tone}
+                        count={group.todos.length}
+                        open={!collapsedGroups.includes(group.id)}
+                        onToggle={() => setGroupCollapsed(group.id, !collapsedGroups.includes(group.id))}
+                      />
                     )}
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                      {group.todos.map((todo) => (
-                        <TodoMiniRow key={todo.id} todo={todo} now={now} />
-                      ))}
-                    </div>
+                    {(!group.label || !collapsedGroups.includes(group.id)) && (
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                        {group.todos.map((todo) => (
+                          <TodoMiniRow key={todo.id} todo={todo} now={now} />
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
