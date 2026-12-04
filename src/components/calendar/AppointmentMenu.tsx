@@ -2,7 +2,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { ArrowRightLeft, ChevronRight, Copy, MoveRight, Pencil, Trash2, Users } from "lucide-react";
+import { ArrowRightLeft, ChevronRight, Copy, MapPin, MoveRight, Navigation, Pencil, Trash2, Users } from "lucide-react";
+import { mapsDirectionsUrl, mapsSearchUrl } from "@/lib/appointments/location";
 import { useDataStore } from "@/lib/store/dataStore";
 import { useCalendarStore } from "@/lib/store/calendarStore";
 import {
@@ -171,6 +172,23 @@ export function AppointmentMenuProvider({ children }: { children: React.ReactNod
                 >
                   <Pencil className="h-4 w-4" /> Bearbeiten
                 </DropdownMenu.Item>
+                {appt.location?.trim() && (
+                  <>
+                    <DropdownMenu.Item
+                      className={itemClass}
+                      title={appt.location}
+                      onSelect={() => window.open(mapsSearchUrl(appt.location!), "_blank", "noopener,noreferrer")}
+                    >
+                      <MapPin className="h-4 w-4" /> In Google Maps zeigen
+                    </DropdownMenu.Item>
+                    <DropdownMenu.Item
+                      className={itemClass}
+                      onSelect={() => window.open(mapsDirectionsUrl(appt.location!), "_blank", "noopener,noreferrer")}
+                    >
+                      <Navigation className="h-4 w-4" /> Route planen
+                    </DropdownMenu.Item>
+                  </>
+                )}
                 {editable && (
                   <>
                     <DropdownMenu.Item className={itemClass} onSelect={() => start(occ, { kind: "move" })}>

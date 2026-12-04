@@ -136,6 +136,8 @@ export interface Database {
           telegram_notify: boolean;
           /** Findet zuhause statt — Erziehungsberechtigte gelten als anwesend */
           is_at_home: boolean;
+          /** Ort (Adresse/Name) — anklickbar, öffnet Google Maps */
+          location: string | null;
           created_at: string;
         };
         Insert: {
@@ -165,6 +167,7 @@ export interface Database {
           is_reminder?: boolean;
           telegram_notify?: boolean;
           is_at_home?: boolean;
+          location?: string | null;
           created_at?: string;
         };
         Update: {
@@ -194,6 +197,7 @@ export interface Database {
           is_reminder?: boolean;
           telegram_notify?: boolean;
           is_at_home?: boolean;
+          location?: string | null;
           created_at?: string;
         };
         Relationships: [];

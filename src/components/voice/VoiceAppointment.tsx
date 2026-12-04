@@ -15,6 +15,7 @@ import AppointmentTips from "@/components/appointments/AppointmentTips";
 import type { VoiceQuery } from "@/lib/voice/appointmentFromText";
 import { ANNIVERSARY_KINDS, formatDaysUntil } from "@/lib/anniversaries";
 import { formatTime } from "@/lib/utils";
+import LocationLink from "@/components/appointments/LocationLink";
 import type { AppointmentWithParticipants, Json } from "@/lib/supabase/types";
 
 /** Antwort von POST /api/appointments/from-text: Vorschau eines Termins (`preview: true`) oder eine Frage. */
@@ -23,6 +24,7 @@ interface PreviewResponse {
     appointment: {
       title: string;
       notes: string | null;
+      location?: string | null;
       start_time: string;
       end_time: string;
       is_all_day: boolean;
@@ -380,6 +382,9 @@ export default function VoiceAppointment() {
                   <User className="h-4 w-4 shrink-0 text-[var(--muted-foreground)]" />
                   {preview?.extracted.person ?? "Alle"}
                 </p>
+                {appt.location && (
+                  <LocationLink location={appt.location} className="gap-2 text-sm [&_svg]:h-4 [&_svg]:w-4" />
+                )}
                 {appt.notes && <p className="whitespace-pre-line text-sm text-[var(--muted-foreground)]">{appt.notes}</p>}
               </div>
               {preview && (

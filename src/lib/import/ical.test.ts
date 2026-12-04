@@ -75,7 +75,8 @@ describe("parseIcal", () => {
       )
     );
     expect(item.title).toBe("Elternabend, Klasse 3b");
-    expect(item.notes).toBe("Zeile 1\nZeile 2 mit sehr langem Text, der umgebrochen wurde; Ende\n\nOrt: Aula");
+    expect(item.notes).toBe("Zeile 1\nZeile 2 mit sehr langem Text, der umgebrochen wurde; Ende");
+    expect(item.location).toBe("Aula");
   });
 
   it("rechnet UTC und TZID in lokale Zeit um, floating bleibt lokal", () => {

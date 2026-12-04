@@ -3,7 +3,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { useAppointmentMenu } from "./AppointmentMenu";
 import { CSS } from "@dnd-kit/utilities";
-import { Bell, Car, CircleHelp, Repeat } from "lucide-react";
+import { Bell, Car, CircleHelp, MapPin, Repeat } from "lucide-react";
 import { useDataStore } from "@/lib/store/dataStore";
 import { assignLanes } from "@/lib/utils/lanes";
 import { formatTime, hexToRgba, localDateStr, readableTextColor } from "@/lib/utils";
@@ -427,6 +427,7 @@ function TimelineBlock({
           ? `Erinnerung: ${appt.title} · ${formatTime(occ.occurrenceStart)}`
           : `${appt.title} · ${formatTime(occ.occurrenceStart)}–${formatTime(occ.occurrenceEnd)}`,
         appt.is_tentative && TENTATIVE_HINT,
+        appt.location?.trim() && `📍 ${appt.location.trim()} (Rechtsklick → Google Maps)`,
         appt.travel_before_min > 0 &&
           `Hinfahrt: Abfahrt ${formatTime(occ.travelStart)} → Ankunft ${formatTime(occ.occurrenceStart)}`,
         appt.travel_after_min > 0 &&
@@ -474,6 +475,12 @@ function TimelineBlock({
             {appt.is_reminder
               ? formatTime(occ.occurrenceStart)
               : `${formatTime(occ.occurrenceStart)}–${formatTime(occ.occurrenceEnd)}`}
+          </div>
+        )}
+        {appt.location?.trim() && blockHeight > 56 && (
+          <div className="mt-0.5 flex items-center gap-1 opacity-80">
+            <MapPin className="w-3 h-3 shrink-0" aria-label="Ort" />
+            <span className="truncate">{appt.location.trim()}</span>
           </div>
         )}
         {vehicle && blockHeight > 56 && (

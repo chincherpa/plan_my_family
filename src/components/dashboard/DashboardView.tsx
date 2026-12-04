@@ -1,6 +1,7 @@
 "use client";
 import { Fragment, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import LocationLink from "@/components/appointments/LocationLink";
 import {
   AlertCircle,
   ArrowDown,
@@ -576,6 +577,9 @@ function DayCard({
                   <span className="block truncate text-xs text-[var(--muted-foreground)]">
                     {vehicle.icon_emoji} {vehicle.name}
                   </span>
+                )}
+                {appt.location?.trim() && (
+                  <LocationLink location={appt.location.trim()} className="mt-0.5" />
                 )}
                 {notes && (
                   <span className="mt-1 block whitespace-pre-wrap break-words border-l-2 border-[var(--border)] pl-2 text-xs text-[var(--muted-foreground)]">

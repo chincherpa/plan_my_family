@@ -14,8 +14,18 @@ const base: Extraction = {
   end_time: null,
   all_day: false,
   person: null,
+  location: null,
   notes: null,
 };
+
+describe("Ort", () => {
+  it("übernimmt einen genannten Ort bereinigt, leer wird null", () => {
+    const withPlace = checkExtraction({ ...base, location: "  Praxis Dr. Müller,  Hauptstr. 5 " });
+    expect(withPlace.ok && withPlace.appointment.location).toBe("Praxis Dr. Müller, Hauptstr. 5");
+    const blank = checkExtraction({ ...base, location: "   " });
+    expect(blank.ok && blank.appointment.location).toBeNull();
+  });
+});
 
 describe("RequestBodySchema", () => {
   it("akzeptiert Text und trimmt ihn", () => {
