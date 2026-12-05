@@ -6,6 +6,12 @@ zählt die **Abfahrt** (Beginn − Anfahrt) statt des Beginns.
 
 - Ausgenommen: ganztägige Termine, Ereignisse (Geburtstage, Feiertage) und Termine ohne
   Hauptteilnehmer (z. B. reine „Alle“-Termine).
+- **Schalter „Telegram“** im Termin-Dialog (`appointments.telegram_notify`, Standard an):
+  aus = für diesen Termin bzw. diese Erinnerung keine Nachricht.
+- **Erinnerungen** (Schalter „Erinnerung“ im Termin-Dialog, `appointments.is_reminder`): nur
+  Titel, Person, Datum und Uhrzeit. Die Nachricht kommt **genau zum eingestellten Zeitpunkt**
+  (kein Vorlauf, bis zu 15 Minuten Nachversand) — auch wenn der familienweite Schalter
+  „Erinnerung vor Terminen“ aus ist. Im Kalender erscheinen sie als 15-Minuten-Block mit Glocke.
 - Serientermine werden wie im Kalender aufgeklappt (Ausnahmen, Schulferien).
 - Jede Erinnerung geht pro Terminvorkommen und Person nur einmal raus
   (`telegram_reminders_sent`). Fällt ein Cron-Lauf aus, wird bis zu 15 Minuten
@@ -13,7 +19,8 @@ zählt die **Abfahrt** (Beginn − Anfahrt) statt des Beginns.
 
 ## Einrichtung
 
-1. **Migration** `supabase/migrations/031_telegram_reminders.sql` ausführen.
+1. **Migrationen** `supabase/migrations/031_telegram_reminders.sql` und
+   `032_appointment_reminders.sql` ausführen.
 2. **Server-Variablen** (Vercel → Settings → Environment Variables, danach Redeploy):
    - `SUPABASE_SECRET_KEY` — Secret Key (`sb_secret_…`) des Familienplaner-Projekts.
      Bot-Tokens liegen in einer für den Browser gesperrten Tabelle; lesen/schreiben kann sie

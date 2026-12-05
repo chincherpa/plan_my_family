@@ -1,6 +1,6 @@
 "use client";
 import { useState, useMemo, useRef } from "react";
-import { Trash2, Copy, Repeat, Car, Users, Clock, AlertTriangle } from "lucide-react";
+import { Trash2, Copy, Repeat, Car, Users, Clock, AlertTriangle, Bell, Send, ChevronDown, SlidersHorizontal, House } from "lucide-react";
 import { RRule, Weekday, type ByWeekday } from "rrule";
 import { createClient } from "@/lib/supabase/client";
 import { useDataStore } from "@/lib/store/dataStore";
@@ -23,6 +23,8 @@ import { hexToRgba } from "@/lib/utils";
 import { buildRecurrenceRule, occurrenceDateKey } from "@/lib/utils/recurrence";
 import { Checkbox } from "@/components/ui/checkbox";
 import AppointmentTips from "./AppointmentTips";
+import LocationField, { type LocationAutofill } from "./LocationField";
+import { lastLocationForTitle, normalizeLocation } from "@/lib/appointments/location";
 import LinkedTodos from "@/components/todos/LinkedTodos";
 import {
   deleteOccurrence,
@@ -75,6 +77,8 @@ function sameDays(a: number[], b: number[]): boolean {
 type RecurrenceEnd = "count" | "until" | "none";
 
 const DEFAULT_COUNT = 10;
+/** Erinnerungen haben keine Dauer; im Kalender erscheinen sie als 15-Minuten-Block. */
+const REMINDER_DURATION_MS = 15 * 60_000;
 const MAX_COUNT = 500;
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -263,6 +267,11 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
   // Form state
   const [title, setTitle] = useState(existingAppt?.title ?? "");
   const [notes, setNotes] = useState(existingAppt?.notes ?? "");
+  const [location, setLocation] = useState(existingAppt?.location ?? "");
+  /** Ort automatisch vom letzten Termin mit gleichem Titel übernommen (nur neue Termine) */
+  const [locationAutofill, setLocationAutofill] = useState<LocationAutofill | null>(null);
+  /** Ort selbst eingetragen → nicht mehr automatisch überschreiben */
+  const locationTouched = useRef(false);
   const [ownerId, setOwnerId] = useState<string>(initial.ownerId);
   const [isAllFamily, setIsAllFamily] = useState(
     existingAppt ? existingAppt.is_all_family : formMemberId === "all"
@@ -318,6 +327,27 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
   const [customDays, setCustomDays] = useState<number[]>(initialRecurrence.days);
   const [isTentative, setIsTentative] = useState(existingAppt?.is_tentative ?? false);
   const [isImportant, setIsImportant] = useState(existingAppt?.is_important ?? false);
+  // Zuhause: Erziehungsberechtigte bleiben für die Aufsichtsprüfung anwesend
+  const [isAtHome, setIsAtHome] = useState(existingAppt?.is_at_home ?? false);
+  // Erinnerung: nur Titel, Person, Datum und Uhrzeit
+  const [isReminder, setIsReminder] = useState(existingAppt?.is_reminder ?? false);
+  const [telegramNotify, setTelegramNotify] = useState(existingAppt?.telegram_notify ?? true);
+  // Teile einer Serie (Vorkommen oder geänderte Ausnahme) bleiben Termine
+  const canBeReminder = !isSeriesInstance && !existingAppt?.recurrence_parent_id;
+  const reminder = canBeReminder && isReminder;
+  // Schalter-Bereich, standardmäßig eingeklappt
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  /** Kurzüberblick der vom Standard abweichenden Schalter (für den eingeklappten Zustand) */
+  const activeOptions = [
+    reminder && "Erinnerung",
+    !telegramNotify && "Telegram aus",
+    !reminder && isAllDay && "Ganztägig",
+    !reminder && isEvent && "Ereignis",
+    !reminder && !isEvent && isAllFamily && "Alle",
+    !reminder && !isEvent && isTentative && "Noch nicht zugesagt",
+    !reminder && isImportant && "Wichtig",
+    !reminder && !isEvent && isAtHome && "Zuhause",
+  ].filter((o): o is string => !!o);
   const [skipSchoolHolidays, setSkipSchoolHolidays] = useState(
     existingAppt?.skip_school_holidays ?? false
   );
@@ -402,11 +432,44 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
       .slice(0, 6);
   }, [title, titleFocused, knownTitles, storedAppt]);
 
+  /**
+   * Neuer Termin: Ort vom letzten Termin mit gleichem Titel übernehmen
+   * („Zahnarzt“ → Praxisadresse). Passt der Titel nicht mehr, verschwindet
+   * ein automatisch eingetragener Ort wieder; selbst eingetragene bleiben.
+   */
+  function syncLocationFromTitle(nextTitle: string) {
+    if (storedAppt || locationTouched.current) return;
+    const hit = lastLocationForTitle(nextTitle, appointments);
+    if (hit) {
+      setLocation(hit.location);
+      setLocationAutofill({ title: hit.from.title.trim(), start_time: hit.from.start_time });
+    } else if (locationAutofill) {
+      setLocation("");
+      setLocationAutofill(null);
+    }
+  }
+
+  function handleLocationChange(value: string) {
+    setLocation(value);
+    setLocationAutofill(null);
+    locationTouched.current = value.trim() !== "";
+  }
+
+  function undoLocationAutofill() {
+    setLocation("");
+    setLocationAutofill(null);
+    // Bis der Nutzer selbst etwas einträgt, nicht erneut automatisch füllen
+    locationTouched.current = true;
+  }
+
   /** Take title + details of a known appointment; date/time of the new one stay */
   function applySuggestion(tpl: AppointmentWithParticipants) {
     setTitle(tpl.title);
+    syncLocationFromTitle(tpl.title);
     setNotes(tpl.notes ?? "");
     setIsEvent(tpl.is_event ?? false);
+    setIsReminder(tpl.is_reminder ?? false);
+    setTelegramNotify(tpl.telegram_notify ?? true);
     setIsAllFamily(tpl.is_all_family);
     if (tpl.owner_id && members.some((m) => m.id === tpl.owner_id)) setOwnerId(tpl.owner_id);
     setParticipants(
@@ -447,15 +510,16 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
   }
 
   const timesInvalid =
-    !isAllDay && !!startTime && !!endTime && new Date(endTime) <= new Date(startTime);
+    !reminder && !isAllDay && !!startTime && !!endTime && new Date(endTime) <= new Date(startTime);
 
   const firstDatePart = isAllDay ? allDayStartDate : startTime.split("T")[0];
-  const customDaysMissing = recurrence === "custom" && customDays.length === 0;
+  const customDaysMissing = !reminder && recurrence === "custom" && customDays.length === 0;
   const recurrenceInvalid =
     customDaysMissing ||
+    (!reminder &&
     (recurrence !== "none" &&
       recurrenceEnd === "until" &&
-      (!recurrenceUntil || recurrenceUntil < firstDatePart));
+      (!recurrenceUntil || recurrenceUntil < firstDatePart)));
 
   function buildRRule(freq: RecurrenceFreq, from: Date, countOverride?: number): string | null {
     if (freq === "none") return null;
@@ -497,6 +561,10 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
 
   async function handleSave() {
     if (!family || !title.trim()) return;
+    if (reminder) {
+      await saveReminder();
+      return;
+    }
     if (isAllDay && !allDayStartDate) return;
     if (!isAllDay && (!startTime || !endTime || timesInvalid)) return;
     if (customDaysMissing) {
@@ -554,6 +622,10 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
       // Ereignisse (Geburtstag, Feiertag …) brauchen keine Zusage
       is_tentative: !isEvent && isTentative,
       is_important: isImportant,
+      is_at_home: !isEvent && isAtHome,
+      location: normalizeLocation(location),
+      is_reminder: false,
+      telegram_notify: telegramNotify,
     };
 
     try {
@@ -663,6 +735,61 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
     onClose();
   }
 
+  /** Erinnerung speichern: Zeitpunkt + Person, alles andere zurückgesetzt. */
+  async function saveReminder() {
+    if (!family) return;
+    if (!ownerId) {
+      setFormError("Bitte eine Person für die Erinnerung wählen.");
+      return;
+    }
+    const at = new Date(startTime);
+    if (!startTime || isNaN(at.getTime())) {
+      setFormError("Ungültiges Datum oder Uhrzeit.");
+      return;
+    }
+    setFormError(null);
+    setSaving(true);
+    try {
+      const { data, error } = await createClient().rpc("save_appointment_with_participants", {
+        appointment_data: {
+          family_id: family.id,
+          title: title.trim(),
+          notes: null,
+          owner_id: ownerId,
+          is_all_family: false,
+          is_event: false,
+          is_all_day: false,
+          start_time: at.toISOString(),
+          end_time: new Date(at.getTime() + REMINDER_DURATION_MS).toISOString(),
+          travel_before_min: 0,
+          travel_after_min: 0,
+          vehicle_id: null,
+          recurrence_rule: null,
+          skip_school_holidays: false,
+          is_tentative: false,
+          is_important: false,
+          is_at_home: false,
+          location: null,
+          is_reminder: true,
+          telegram_notify: telegramNotify,
+        },
+        participant_data: [],
+        ...(existingAppt && { existing_appointment_id: existingAppt.id }),
+      });
+      const appointment = data as AppointmentWithParticipants | null;
+      if (error || !appointment) {
+        console.error("Erinnerung konnte nicht gespeichert werden.", error);
+        setFormError("Erinnerung konnte nicht gespeichert werden.");
+        return;
+      }
+      if (existingAppt) updateAppointment(existingAppt.id, appointment);
+      else addAppointment(appointment);
+    } finally {
+      setSaving(false);
+    }
+    onClose();
+  }
+
   /**
    * Switch to duplicate mode. For a series the chosen scope decides what is
    * copied: "Nur dieser" → a single appointment on the clicked date,
@@ -733,7 +860,13 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
       <DialogContent className="max-w-lg sm:max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            {duplicating
+            {reminder
+              ? duplicating
+                ? "Erinnerung duplizieren"
+                : existingAppt
+                ? "Erinnerung bearbeiten"
+                : "Neue Erinnerung"
+              : duplicating
               ? recurrence !== "none"
                 ? "Serie duplizieren"
                 : "Termin duplizieren"
@@ -749,8 +882,8 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
               <Copy className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--primary)]" />
               <span>
                 Kopie von „{storedAppt.title}“. Passe Datum, Uhrzeit und Details an – beim
-                Speichern wird ein neuer {recurrence !== "none" ? "Serientermin" : "Termin"} angelegt,
-                das Original bleibt unverändert.
+                Speichern wird {reminder ? "eine neue Erinnerung" : `ein neuer ${recurrence !== "none" ? "Serientermin" : "Termin"}`}{" "}
+                angelegt, das Original bleibt unverändert.
               </span>
             </p>
           )}
@@ -804,6 +937,7 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
                 onChange={(e) => {
                   setTitle(e.target.value);
                   setSuggestionIdx(-1);
+                  syncLocationFromTitle(e.target.value);
                 }}
                 onFocus={() => setTitleFocused(true)}
                 onBlur={() => setTitleFocused(false)}
@@ -854,8 +988,76 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
             </div>
           </div>
 
-          {/* Toggles: all-day, event, all family — one row */}
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          {/* Location — clickable to Google Maps, prefilled from the last appointment with this title */}
+          {!reminder && (
+            <LocationField
+              value={location}
+              onChange={handleLocationChange}
+              appointments={appointments}
+              autofill={locationAutofill}
+              onUndoAutofill={undoLocationAutofill}
+            />
+          )}
+
+          {/* Toggles: reminder, telegram, all-day, event, all family … — collapsible */}
+          <div className="rounded-md border border-[var(--border)]">
+            <button
+              type="button"
+              onClick={() => setOptionsOpen((o) => !o)}
+              aria-expanded={optionsOpen}
+              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium hover:bg-[var(--muted)]/50"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 shrink-0 text-[var(--muted-foreground)]" />
+              <span>Optionen</span>
+              {!optionsOpen && (
+                <span className="flex min-w-0 flex-1 flex-wrap gap-1">
+                  {activeOptions.map((o) => (
+                    <span
+                      key={o}
+                      className="rounded-full bg-[var(--primary)]/15 px-2 py-0.5 text-xs font-medium text-[var(--primary)]"
+                    >
+                      {o}
+                    </span>
+                  ))}
+                </span>
+              )}
+              <ChevronDown
+                className={`ml-auto w-4 h-4 shrink-0 text-[var(--muted-foreground)] transition-transform ${
+                  optionsOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+          {optionsOpen && (
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[var(--border)] px-3 py-2.5">
+            {canBeReminder && (
+              <div className="flex items-center gap-2">
+                <Label
+                  className="flex items-center gap-1.5"
+                  title="Nur Titel, Person, Datum und Uhrzeit – per Telegram genau zu diesem Zeitpunkt"
+                >
+                  <Bell className="w-3.5 h-3.5" />
+                  Erinnerung
+                </Label>
+                <Switch checked={isReminder} onCheckedChange={setIsReminder} />
+              </div>
+            )}
+
+            <div className="flex items-center gap-2">
+              <Label
+                className="flex items-center gap-1.5"
+                title={
+                  reminder
+                    ? "Erinnerung per Telegram an die Person schicken"
+                    : "Vor dem Termin per Telegram an die Person erinnern"
+                }
+              >
+                <Send className="w-3.5 h-3.5" />
+                Telegram
+              </Label>
+              <Switch checked={telegramNotify} onCheckedChange={setTelegramNotify} />
+            </div>
+
+            {!reminder && (<>
             <div className="flex items-center gap-2">
               <Label>Ganztägig</Label>
               <Switch checked={isAllDay} onCheckedChange={setIsAllDay} />
@@ -889,12 +1091,28 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
               <Label title="Wird auf der Startseite rot umrahmt">Wichtig</Label>
               <Switch checked={isImportant} onCheckedChange={setIsImportant} />
             </div>
+
+            {!isEvent && (
+              <div className="flex items-center gap-2">
+                <Label
+                  className="flex items-center gap-1.5"
+                  title="Kinder, die nicht alleine sein können und keinen eigenen Termin haben, gelten während des Termins als beaufsichtigt"
+                >
+                  <House className="w-3.5 h-3.5" />
+                  Findet zuhause statt
+                </Label>
+                <Switch checked={isAtHome} onCheckedChange={setIsAtHome} />
+              </div>
+            )}
+            </>)}
+          </div>
+          )}
           </div>
 
           {/* Owner selection */}
-          {!isEvent && !isAllFamily && (
+          {(reminder || (!isEvent && !isAllFamily)) && (
             <div className="space-y-1.5">
-              <Label>Termin für</Label>
+              <Label>{reminder ? "Erinnerung für" : "Termin für"}</Label>
               <Select value={ownerId} onValueChange={setOwnerId}>
                 <SelectTrigger>
                   <SelectValue placeholder="Person wählen" />
@@ -917,7 +1135,12 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
           )}
 
           {/* Time */}
-          {isAllDay ? (
+          {reminder ? (
+            <div className="space-y-1.5">
+              <Label>Datum und Uhrzeit</Label>
+              <DateTimePicker value={startTime} onChange={handleStartChange} />
+            </div>
+          ) : isAllDay ? (
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Von</Label>
@@ -958,6 +1181,7 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
             </div>
           )}
 
+          {!reminder && (<>
           {/* Travel times */}
           {!isEvent && !isAllDay && <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
@@ -1230,6 +1454,7 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
               className="w-full rounded-md border border-[var(--input)] bg-transparent px-3 py-2 text-sm resize-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
             />
           </div>
+          </>)}
 
           {formError && (
             <p className="text-sm text-[var(--destructive)] bg-[var(--destructive)]/10 rounded-md px-3 py-2">
@@ -1247,6 +1472,8 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
                   ? "Diesen und alle folgenden Termine der Serie löschen?"
                   : isSeriesInstance
                   ? "Ganze Serie inklusive aller Ausnahmen löschen?"
+                  : reminder
+                  ? "Erinnerung wirklich löschen?"
                   : "Termin wirklich löschen?"}
               </p>
               <div className="flex gap-2">
@@ -1274,6 +1501,8 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
                   title={
                     isSeriesInstance && editScope !== "single"
                       ? "Serie duplizieren"
+                      : reminder
+                      ? "Erinnerung duplizieren"
                       : "Termin duplizieren"
                   }
                   aria-label="Duplizieren"
@@ -1287,7 +1516,13 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
               <Button
                 className="flex-1"
                 onClick={handleSave}
-                disabled={saving || !title.trim() || (isAllDay ? !allDayStartDate : (!startTime || !endTime || timesInvalid)) || recurrenceInvalid}
+                disabled={
+                  saving ||
+                  !title.trim() ||
+                  (reminder
+                    ? !startTime || !ownerId
+                    : (isAllDay ? !allDayStartDate : !startTime || !endTime || timesInvalid) || recurrenceInvalid)
+                }
               >
                 {saving ? "Speichern..." : "Speichern"}
               </Button>

@@ -7,6 +7,7 @@ import {
   personNamesIn,
   resolveEntries,
   skippedOccurrence,
+  toReminderEntries,
   unmatchedNames,
   type ImportContext,
 } from "@/lib/import/appointmentImport";
@@ -519,5 +520,107 @@ describe("CSV-Vorlage", () => {
     expect(rows.filter((r) => r.status !== "ok").map((r) => [r.entry.title, r.errors])).toEqual([]);
     expect(rows.length).toBeGreaterThanOrEqual(5);
     expect(rows.filter((r) => r.entry.recurrence).length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("Ort", () => {
+  it("reads the location column and normalizes whitespace", () => {
+    const row = resolveOne({ title: "Zahnarzt", start: "2026-12-10T09:00", owner: "Anna", location: "  Hauptstr.  5 " });
+    expect(row.status).toBe("ok");
+    expect(row.appointment?.location).toBe("Hauptstr. 5");
+  });
+
+  it("finds the column in CSV files case-insensitively", () => {
+    const parsed = parseImportCsv("Title;Start;Location\nZahnarzt;2026-12-10T09:00;Praxis Dr. Müller\n");
+    expect(parsed.fileErrors).toEqual([]);
+    expect(parsed.items[0]).toMatchObject({ title: "Zahnarzt", location: "Praxis Dr. Müller" });
+  });
+
+  it("drops the location of reminders", () => {
+    const row = resolveOne({ title: "Müll", start: "2026-12-10T19:00", reminder: true, owner: "Anna", location: "Hof" });
+    expect(row.appointment?.location).toBeNull();
+    expect(row.warnings.join(" ")).toContain("Ort");
+  });
+});
+
+describe("Erinnerungen", () => {
+  it("imports a CSV reminder with fixed 15 minutes and owner", () => {
+    const row = resolveOne({
+      title: "Müll raus",
+      start: "2026-12-10T19:00",
+      end: "2026-12-10T21:00",
+      reminder: true,
+      owner: "Anna",
+      participants: ["Ben"],
+      notes: "x",
+    });
+    expect(row.status).toBe("ok");
+    expect(row.appointment).toMatchObject({
+      is_reminder: true,
+      telegram_notify: true,
+      owner_id: "m-anna",
+      notes: null,
+      start_time: d("2026-12-10 19:00").toISOString(),
+      end_time: d("2026-12-10 19:15").toISOString(),
+    });
+    expect(row.participants).toEqual([]);
+    expect(row.warnings.join(" ")).toContain("Teilnehmer, Notizen bei Erinnerungen ignoriert");
+  });
+
+  it("rejects all-day, recurring and owner-less reminders", () => {
+    expect(resolveOne({ title: "A", start: "2026-12-10", reminder: true, owner: "Anna" }).status).toBe("error");
+    expect(
+      resolveOne({ title: "B", start: "2026-12-10T19:00", reminder: true, owner: "Anna", repeat: "weekly" }).status
+    ).toBe("error");
+    expect(resolveOne({ title: "C", start: "2026-12-10T19:00", reminder: true, everyone: true }).status).toBe("error");
+  });
+
+  it("turns all-day calendar entries into reminders the evening before", () => {
+    const entries = toReminderEntries(
+      normalizeAll([
+        { title: "Restmüll", start: "2026-12-10", allDay: true, owner: "Anna", notes: "Tonne" },
+        { title: "Altpapier", start: "2026-12-11T06:30", duration: 90, owner: "Anna" },
+      ]),
+      { time: "19:00", dayBefore: true }
+    );
+    const rows = resolveEntries(entries, ctx());
+    expect(rows.map((r) => r.status)).toEqual(["ok", "ok"]);
+    expect(rows[0].appointment).toMatchObject({
+      is_reminder: true,
+      is_all_day: false,
+      notes: null,
+      start_time: d("2026-12-09 19:00").toISOString(),
+      end_time: d("2026-12-09 19:15").toISOString(),
+    });
+    expect(rows[1].appointment?.start_time).toBe(d("2026-12-10 19:00").toISOString());
+  });
+
+  it("expands series into single reminders, without skipped dates", () => {
+    const entries = toReminderEntries(
+      normalizeAll([
+        {
+          title: "Gelber Sack",
+          start: "2026-12-03",
+          allDay: true,
+          owner: "Anna",
+          repeat: { rrule: "FREQ=WEEKLY;INTERVAL=2;COUNT=4", skip: ["2026-12-17"] },
+        },
+      ]),
+      { time: "07:00", dayBefore: false }
+    );
+    expect(entries.map((e) => [e.index, e.start])).toEqual([
+      [1, d("2026-12-03 07:00")],
+      [2, d("2026-12-31 07:00")],
+      [3, d("2027-01-14 07:00")],
+    ]);
+    expect(entries.every((e) => e.reminder && !e.recurrence)).toBe(true);
+  });
+
+  it("flags an invalid time", () => {
+    const [entry] = toReminderEntries(normalizeAll([{ title: "X", start: "2026-12-10", owner: "Anna" }]), {
+      time: "25:00",
+      dayBefore: false,
+    });
+    expect(entry.errors).toContain("Ungültige Uhrzeit für die Erinnerungen.");
   });
 });

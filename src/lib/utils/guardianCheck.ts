@@ -33,7 +33,8 @@ export function checkGuardianWarnings(
   // appointments can be skipped wholesale — the range spans ~2 years.
   const byDay = new Map<string, AppointmentOccurrence[]>();
   for (const occ of occurrences) {
-    if (occ.appointment.is_event) continue; // events are informational only
+    // Events and reminders are informational only — nobody is busy
+    if (occ.appointment.is_event || occ.appointment.is_reminder) continue;
     const cur = startOfDay(occ.travelStart);
     const last = startOfDay(occ.travelEnd);
     while (cur <= last) {
@@ -134,6 +135,8 @@ function isSlotSupervised(
   for (const guardian of guardians) {
     const guardianOccs = occurrences.filter(
       (occ) =>
+        // A guardian whose appointment takes place at home stays present
+        !occ.appointment.is_at_home &&
         involves(occ, guardian.id) &&
         occ.travelStart < slotEnd &&
         occ.travelEnd > slotStart

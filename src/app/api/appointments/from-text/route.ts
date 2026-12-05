@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { lastLocationForTitle } from "@/lib/appointments/location";
 import type { AppointmentWithParticipants, FamilyMember } from "@/lib/supabase/types";
 import { RequestBodySchema, checkExtraction, checkQuery } from "@/lib/voice/appointmentFromText";
 import { ExtractionFailedError, interpretText } from "@/lib/voice/extractAppointment";
@@ -143,6 +144,21 @@ export async function POST(request: NextRequest) {
     warnings.push(`"${appt.person}" ist kein Familienmitglied; der Termin wurde für alle angelegt.`);
   }
 
+  // 5b. Kein Ort genannt → Ort vom letzten Termin mit gleichem Titel („Zahnarzt“)
+  let location = appt.location;
+  if (!location) {
+    const { data: known } = await supabase
+      .from("appointments")
+      .select("title, location, start_time, is_deleted")
+      .eq("family_id", me.family_id)
+      .not("location", "is", null)
+      // ohne Platzhalter = Gleichheit ohne Groß-/Kleinschreibung
+      .ilike("title", appt.title.replace(/[\\%_]/g, (c) => `\\${c}`))
+      .order("start_time", { ascending: false })
+      .limit(20);
+    location = lastLocationForTitle(appt.title, known ?? [])?.location ?? null;
+  }
+
   const extractedOut = {
     title: appt.title,
     date: appt.date,
@@ -150,12 +166,14 @@ export async function POST(request: NextRequest) {
     end_time: appt.endTime,
     all_day: appt.allDay,
     person: owner?.name ?? null,
+    location,
     notes: appt.notes,
   };
   const appointmentData = {
     family_id: me.family_id,
     title: appt.title,
     notes: appt.notes,
+    location,
     owner_id: owner?.id ?? null,
     is_all_family: !owner,
     is_event: false,

@@ -13,7 +13,14 @@ Familienmitglied, plus die Spalten „Alle" (Familienausflüge) und „Ereigniss
   Mittag- und Abendessen des Tages. Der Tag lässt sich wie im Kalender wechseln (Pfeile, „Heute“,
   Datumsauswahl, Tasten ←/→/T/D); gestartet wird immer mit heute.
 - **Aufsichtsprüfung** — Mitglieder mit „kann nicht alleine sein" werden markiert,
-  sobald kein erziehungsberechtigtes Mitglied verfügbar ist.
+  sobald kein erziehungsberechtigtes Mitglied verfügbar ist. Termine mit „Findet zuhause statt“
+  (Migration 033) zählen dabei nicht als Abwesenheit — Kinder ohne eigenen Termin gelten als beaufsichtigt.
+- **Orte** — Termine haben ein optionales Feld „Ort“ (Migration 034). Ein Klick darauf öffnet den
+  Ort in Google Maps, daneben startet ein Pfeil die Route; im Formular gibt es zusätzlich eine
+  aufklappbare Kartenvorschau. Beim Anlegen wird der Ort vom letzten Termin mit gleichem Titel
+  übernommen („Zahnarzt“ → Praxisadresse, mit „Rückgängig“), beim Tippen werden bekannte Orte
+  nach Häufigkeit vorgeschlagen. Auch Telegram-Erinnerungen, iCal-/CSV-Import (`LOCATION` bzw.
+  `location`) und Termine per Sprache kennen den Ort.
 - **Fahrzeugkonflikte** — Doppelbuchungen eines Fahrzeugs werden inklusive
   Anfahrts- und Rückfahrtszeiten erkannt.
 - **Konflikt-Banner** — Konflikte gebündelt für die nächsten 14 Tage, mit Sprunglinks.
@@ -64,6 +71,10 @@ Familienmitglied, plus die Spalten „Alle" (Familienausflüge) und „Ereigniss
   wenn eine Anfahrt eingetragen ist) bekommt der Hauptteilnehmer eine Telegram-Nachricht. Pro
   Person ein eigener Bot-Token in den Einstellungen (Migration 031), Versand über einen minütlichen
   Cron-Aufruf, siehe [docs/telegram-erinnerungen.md](docs/telegram-erinnerungen.md).
+- **Erinnerungen** — Schalter „Erinnerung“ im Termin-Dialog: nur Titel, Person, Datum und Uhrzeit;
+  die Telegram-Nachricht kommt genau zu diesem Zeitpunkt. Termine und Erinnerungen haben einen
+  Schalter „Telegram“ (Standard an), um die Benachrichtigung einzeln abzuschalten (Migration 032).
+  Beim Import lassen sich iCal-Kalender (z. B. Abfuhrtermine) direkt als Erinnerungen übernehmen.
 
 ## Stack
 

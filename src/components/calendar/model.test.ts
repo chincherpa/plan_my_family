@@ -5,7 +5,11 @@ import {
   EVENT_COLOR,
   HOLIDAY_COLOR,
   buildDayData,
+  parseColumnMode,
   parseDayFilter,
+  readableGridWidth,
+  READABLE_COLUMN_PX,
+  READABLE_SIDE_SLOT_PX,
   sideBarItems,
   sideGutterWidth,
   upcomingDays,
@@ -95,5 +99,23 @@ describe("parseDayFilter", () => {
     expect(parseDayFilter("7")).toBe("all");
     expect(parseDayFilter("")).toBe("all");
     expect(parseDayFilter(null)).toBe("all");
+  });
+});
+
+describe("parseColumnMode", () => {
+  it("defaults to readable", () => {
+    expect(parseColumnMode(null)).toBe("readable");
+    expect(parseColumnMode("junk")).toBe("readable");
+    expect(parseColumnMode("readable")).toBe("readable");
+    expect(parseColumnMode("compact")).toBe("compact");
+  });
+});
+
+describe("readableGridWidth", () => {
+  it("sums column minimums, gaps and side gutter", () => {
+    expect(readableGridWidth(6, 0)).toBe(6 * READABLE_COLUMN_PX + 5 * 4);
+    expect(readableGridWidth(6, 1)).toBe(6 * READABLE_COLUMN_PX + 5 * 4 + sideGutterWidth(1, READABLE_SIDE_SLOT_PX));
+    expect(sideGutterWidth(1, READABLE_SIDE_SLOT_PX)).toBeGreaterThan(sideGutterWidth(1));
+    expect(readableGridWidth(0, 0)).toBe(0);
   });
 });

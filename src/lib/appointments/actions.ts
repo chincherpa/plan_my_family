@@ -40,6 +40,10 @@ export function appointmentData(appt: AppointmentWithParticipants) {
     skip_school_holidays: appt.skip_school_holidays,
     is_tentative: appt.is_tentative ?? false,
     is_important: appt.is_important ?? false,
+    is_reminder: appt.is_reminder ?? false,
+    telegram_notify: appt.telegram_notify ?? true,
+    is_at_home: appt.is_at_home ?? false,
+    location: appt.location ?? null,
   };
 }
 

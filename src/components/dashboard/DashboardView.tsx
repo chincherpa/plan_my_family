@@ -1,12 +1,15 @@
 "use client";
 import { Fragment, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import LocationLink from "@/components/appointments/LocationLink";
 import {
   AlertCircle,
   ArrowDown,
+  Bell,
   Car,
   CalendarDays,
   CalendarRange,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Hourglass,
@@ -38,6 +41,7 @@ import type { MealType } from "@/lib/recipes/stats";
 import type { AppointmentWithParticipants, FamilyMember } from "@/lib/supabase/types";
 import AppointmentForm from "@/components/appointments/AppointmentForm";
 import TodoMiniRow from "@/components/todos/TodoMiniRow";
+import GroupHeader from "@/components/todos/GroupHeader";
 import { groupTodos, todosForDay } from "@/lib/todos/logic";
 import { useTodoViewStore } from "@/lib/store/todoViewStore";
 import MealEditDialog from "@/components/calendar/MealEditDialog";
@@ -74,6 +78,7 @@ export default function DashboardView() {
   const todayMs = startOfDay(now).getTime();
   const today = useMemo(() => new Date(todayMs), [todayMs]);
   const [mealEdit, setMealEdit] = useState<MealType | null>(null);
+  const [appointmentsOpen, setAppointmentsOpen] = useState(true);
   // Gewählter Tag; null = heute (folgt dann auch Mitternacht)
   const [pickedDay, setPickedDay] = useState<Date | null>(null);
   const day = pickedDay ?? today;
@@ -88,12 +93,16 @@ export default function DashboardView() {
   }, [appointments, schoolHolidays, day]);
 
   const byMember = useMemo(() => appointmentsByMember(dayData, members), [dayData, members]);
+  // Ein Termin mit Teilnehmern steht in mehreren Karten — für die Anzahl nur einmal zählen
+  const appointmentCount = new Set(
+    [byMember.family, ...byMember.members.map((m) => m.entries)].flat().map((e) => e.occ.key)
+  ).size;
   const events = dayData.banner.filter((occ) => occ.appointment.is_event);
   const holidays = holidaysOn(dayKey, schoolHolidays);
   const meal = meals.find((m) => m.date === dayKey);
   // Alle offenen Todos; oben die fälligen (Frist an diesem Tag, heute auch alles
   // Überfällige), darunter der Rest wie auf der Todo-Seite sortiert/gruppiert.
-  const { sort, groupingEnabled, groupBy } = useTodoViewStore();
+  const { sort, groupingEnabled, groupBy, collapsedGroups, setGroupCollapsed } = useTodoViewStore();
   const openTodos = todos.filter((t) => !t.is_done);
   const openTodoCount = openTodos.length;
   const dueTodos = todosForDay(todos, dayKey, isToday, now);
@@ -270,9 +279,20 @@ export default function DashboardView() {
         )}
 
         <h2 className="mb-2 mt-6 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
-          Termine {dayLabel}
+          <button
+            type="button"
+            onClick={() => setAppointmentsOpen((o) => !o)}
+            aria-expanded={appointmentsOpen}
+            className="-mx-1 flex items-center gap-1 rounded-md px-1 py-0.5 uppercase tracking-wide hover:bg-[var(--accent)] hover:text-[var(--foreground)]"
+          >
+            <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", !appointmentsOpen && "-rotate-90")} />
+            Termine {dayLabel}
+            {!appointmentsOpen && appointmentCount > 0 && (
+              <span className="normal-case tracking-normal font-normal">· {appointmentCount}</span>
+            )}
+          </button>
         </h2>
-        {members.length === 0 ? (
+        {!appointmentsOpen ? null : members.length === 0 ? (
           <p className="text-sm text-[var(--muted-foreground)]">
             Noch keine Familienmitglieder angelegt.
           </p>
@@ -333,24 +353,24 @@ export default function DashboardView() {
                 {todoGroups.map((group) => (
                   <div key={group.id}>
                     {group.label && (
-                      <p
-                        className={cn(
-                          "mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)]",
-                          group.tone === "danger" && "text-[var(--destructive)]",
-                          group.tone === "accent" && "text-[var(--primary)]"
-                        )}
-                      >
-                        {group.color && (
-                          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: group.color }} />
-                        )}
-                        {group.label}
-                      </p>
+                      <GroupHeader
+                        compact
+                        className="mb-1.5"
+                        label={group.label}
+                        color={group.color}
+                        tone={group.tone}
+                        count={group.todos.length}
+                        open={!collapsedGroups.includes(group.id)}
+                        onToggle={() => setGroupCollapsed(group.id, !collapsedGroups.includes(group.id))}
+                      />
                     )}
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                      {group.todos.map((todo) => (
-                        <TodoMiniRow key={todo.id} todo={todo} now={now} />
-                      ))}
-                    </div>
+                    {(!group.label || !collapsedGroups.includes(group.id)) && (
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                        {group.todos.map((todo) => (
+                          <TodoMiniRow key={todo.id} todo={todo} now={now} />
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -512,6 +532,8 @@ function DayCard({
                   <span className={past ? undefined : "text-[var(--muted-foreground)]"}>
                     {appt.is_all_day
                       ? "Ganztägig"
+                      : appt.is_reminder
+                      ? formatTime(occ.occurrenceStart)
                       : `${formatTime(occ.occurrenceStart)}–${formatTime(occ.occurrenceEnd)}`}
                   </span>
                   {ongoing && (
@@ -523,6 +545,7 @@ function DayCard({
                     </span>
                   )}
                   <span className="ml-auto flex items-center gap-1">
+                    {appt.is_reminder && <Bell className="h-3.5 w-3.5" aria-label="Erinnerung" />}
                     {appt.is_important && (
                       <AlertCircle className="h-3.5 w-3.5 text-red-600" aria-label={IMPORTANT_HINT} />
                     )}
@@ -554,6 +577,9 @@ function DayCard({
                   <span className="block truncate text-xs text-[var(--muted-foreground)]">
                     {vehicle.icon_emoji} {vehicle.name}
                   </span>
+                )}
+                {appt.location?.trim() && (
+                  <LocationLink location={appt.location.trim()} className="mt-0.5" />
                 )}
                 {notes && (
                   <span className="mt-1 block whitespace-pre-wrap break-words border-l-2 border-[var(--border)] pl-2 text-xs text-[var(--muted-foreground)]">

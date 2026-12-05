@@ -130,6 +130,14 @@ export interface Database {
           is_tentative: boolean;
           /** Als wichtig markiert — im Dashboard rot umrahmt */
           is_important: boolean;
+          /** Erinnerung statt Termin: nur Titel, Person, Datum und Uhrzeit */
+          is_reminder: boolean;
+          /** Telegram-Benachrichtigung für diesen Termin / diese Erinnerung */
+          telegram_notify: boolean;
+          /** Findet zuhause statt — Erziehungsberechtigte gelten als anwesend */
+          is_at_home: boolean;
+          /** Ort (Adresse/Name) — anklickbar, öffnet Google Maps */
+          location: string | null;
           created_at: string;
         };
         Insert: {
@@ -156,6 +164,10 @@ export interface Database {
           skip_school_holidays?: boolean;
           is_tentative?: boolean;
           is_important?: boolean;
+          is_reminder?: boolean;
+          telegram_notify?: boolean;
+          is_at_home?: boolean;
+          location?: string | null;
           created_at?: string;
         };
         Update: {
@@ -182,6 +194,10 @@ export interface Database {
           skip_school_holidays?: boolean;
           is_tentative?: boolean;
           is_important?: boolean;
+          is_reminder?: boolean;
+          telegram_notify?: boolean;
+          is_at_home?: boolean;
+          location?: string | null;
           created_at?: string;
         };
         Relationships: [];

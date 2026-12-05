@@ -1,6 +1,15 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { AlertTriangle, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import {
+  AlertTriangle,
+  CalendarDays,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  FoldHorizontal,
+  Plus,
+  UnfoldHorizontal,
+} from "lucide-react";
 import {
   DndContext,
   MouseSensor,
@@ -34,10 +43,14 @@ import {
   MAX_SIDE_BARS,
   DAY_FILTER_OPTIONS,
   buildDayData,
+  parseColumnMode,
   parseDayFilter,
+  READABLE_SIDE_SLOT_PX,
+  readableGridWidth,
   sideBarItems,
   upcomingDays,
   type Column,
+  type ColumnMode,
   type DayFilter,
 } from "./model";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -51,35 +64,42 @@ const DEFAULT_EXPANDED_DAYS = 5;
 const CHROME_HEIGHT = 250;
 /** Gewählter Wochentag-Filter für „Kommende Tage“, pro Gerät gemerkt */
 const DAY_FILTER_KEY = "calendar.dayFilter";
+/** Spaltenansicht (lesbar/kompakt), pro Gerät gemerkt */
+const COLUMN_MODE_KEY = "calendar.columnMode";
 
-const dayFilterListeners = new Set<() => void>();
-
-function subscribeDayFilter(listener: () => void) {
-  dayFilterListeners.add(listener);
-  window.addEventListener("storage", listener);
-  return () => {
-    dayFilterListeners.delete(listener);
-    window.removeEventListener("storage", listener);
+/** A per-device setting in localStorage; the default value is stored as "no entry". */
+function localSetting<T extends string | number>(key: string, parse: (raw: string | null) => T, fallback: T) {
+  const listeners = new Set<() => void>();
+  return {
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      window.addEventListener("storage", listener);
+      return () => {
+        listeners.delete(listener);
+        window.removeEventListener("storage", listener);
+      };
+    },
+    read(): T {
+      try {
+        return parse(localStorage.getItem(key));
+      } catch {
+        return fallback;
+      }
+    },
+    write(value: T) {
+      try {
+        if (value === fallback) localStorage.removeItem(key);
+        else localStorage.setItem(key, String(value));
+      } catch {
+        // localStorage gesperrt → Einstellung lässt sich nicht merken
+      }
+      listeners.forEach((l) => l());
+    },
   };
 }
 
-function readDayFilter(): DayFilter {
-  try {
-    return parseDayFilter(localStorage.getItem(DAY_FILTER_KEY));
-  } catch {
-    return "all";
-  }
-}
-
-function writeDayFilter(filter: DayFilter) {
-  try {
-    if (filter === "all") localStorage.removeItem(DAY_FILTER_KEY);
-    else localStorage.setItem(DAY_FILTER_KEY, String(filter));
-  } catch {
-    // localStorage gesperrt → Filter lässt sich nicht merken
-  }
-  dayFilterListeners.forEach((l) => l());
-}
+const dayFilterSetting = localSetting<DayFilter>(DAY_FILTER_KEY, parseDayFilter, "all");
+const columnModeSetting = localSetting<ColumnMode>(COLUMN_MODE_KEY, parseColumnMode, "readable");
 
 function addDays(date: Date, days: number): Date {
   const d = new Date(date);
@@ -98,6 +118,19 @@ function useHourHeight(hours: number): number {
     return () => window.removeEventListener("resize", update);
   }, [hours]);
   return height;
+}
+
+/** Breite eines Elements (0 bis es gemessen ist); `dep` erneut messen, wenn das Element neu erscheint. */
+function useElementWidth(ref: React.RefObject<HTMLElement | null>, dep: unknown): number {
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => setWidth(el.clientWidth));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref, dep]);
+  return width;
 }
 
 /** "YYYY-MM-DD" → lokale Mitternacht, null bei ungültiger Eingabe. */
@@ -124,11 +157,16 @@ export default function CalendarView({ initialDay }: { initialDay?: string } = {
 
   const [upcomingCount, setUpcomingCount] = useState(UPCOMING_BATCH);
   // Server-Snapshot "all", damit SSR und Hydration übereinstimmen
-  const dayFilter = useSyncExternalStore(subscribeDayFilter, readDayFilter, () => "all" as const);
+  const dayFilter = useSyncExternalStore(dayFilterSetting.subscribe, dayFilterSetting.read, () => "all" as const);
   function setDayFilter(filter: DayFilter) {
     setUpcomingCount(UPCOMING_BATCH);
-    writeDayFilter(filter);
+    dayFilterSetting.write(filter);
   }
+  const columnMode = useSyncExternalStore(
+    columnModeSetting.subscribe,
+    columnModeSetting.read,
+    () => "readable" as const
+  );
   const [mealEditDate, setMealEditDate] = useState<string | null>(null);
   const [mealEditType, setMealEditType] = useState<MealType | undefined>(undefined);
   /** Tapped dish: asks „Ändern“ or „Rezept anzeigen“ */
@@ -221,6 +259,18 @@ export default function CalendarView({ initialDay }: { initialDay?: string } = {
       ),
     [heroData, upcomingData, schoolHolidays]
   );
+
+  // Lesbare Ansicht: Spalten bekommen eine Mindestbreite. Der Schalter erscheint nur,
+  // wenn sie auf diesem Bildschirm tatsächlich nicht nebeneinander passen.
+  const gridMinWidth = readableGridWidth(columns.length, sideSlots);
+  const viewWidth = useElementWidth(scrollRef, isLoading);
+  const columnsTooNarrow =
+    viewWidth > 0 && viewWidth < gridMinWidth + (window.matchMedia("(min-width: 40rem)").matches ? 88 : 60);
+  const readable = columnMode === "readable" && columnsTooNarrow;
+  const readableStyle = readable ? { minWidth: `calc(${gridMinWidth}px + var(--cal-chrome))` } : undefined;
+  const sideSlotStyle = readable
+    ? ({ "--side-slot": `${READABLE_SIDE_SLOT_PX}px` } as React.CSSProperties)
+    : undefined;
 
   const mealsByDate = useMemo(() => new Map(meals.map((m) => [m.date, m])), [meals]);
 
@@ -344,13 +394,19 @@ export default function CalendarView({ initialDay }: { initialDay?: string } = {
   return (
     <DndContext sensors={sensors} onDragEnd={handleDragEnd} onDragCancel={() => (lastDragEnd.current = Date.now())}>
       <AppointmentMenuProvider>
-      <div ref={scrollRef} className="h-full overflow-y-auto overflow-x-hidden">
+      <div
+        ref={scrollRef}
+        className={`h-full overflow-y-auto [container-type:inline-size] ${
+          readable ? "cal-readable overflow-x-auto" : "overflow-x-hidden"
+        }`}
+        style={sideSlotStyle}
+      >
         {/* Sticky top: date, navigation, conflicts, column names */}
-        <div className="sticky top-0 z-40 bg-[var(--background)]/95 backdrop-blur px-2 sm:px-4 pt-3">
+        <div className="sticky top-0 z-40 bg-[var(--background)]/95 backdrop-blur px-2 sm:px-4 pt-3" style={readableStyle}>
           {moveError && (
             <div
               role="alert"
-              className="mb-2 flex items-center justify-between rounded-md border border-[var(--destructive)] px-3 py-1.5 text-sm text-[var(--destructive)]"
+              className="cal-pin mb-2 flex items-center justify-between rounded-md border border-[var(--destructive)] px-3 py-1.5 text-sm text-[var(--destructive)]"
             >
               {moveError}
               <button type="button" onClick={() => setMoveError(null)} aria-label="Meldung schließen">
@@ -359,7 +415,7 @@ export default function CalendarView({ initialDay }: { initialDay?: string } = {
             </div>
           )}
           {/* pr-11 leaves room for the floating theme toggle */}
-          <div className="flex items-center gap-2 pr-11">
+          <div className="cal-pin flex items-center gap-2 pr-11">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-[var(--muted-foreground)]">
                 {heroDay.toLocaleDateString("de-DE", { weekday: "long" })}
@@ -421,67 +477,83 @@ export default function CalendarView({ initialDay }: { initialDay?: string } = {
             </div>
           </div>
 
-          {upcomingConflicts.total > 0 && (
-            <div className="mt-3 rounded-xl border border-[var(--warning)]/50 bg-[var(--warning)]/10">
-              <button
-                type="button"
-                onClick={() => setConflictsOpen((o) => !o)}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium text-[var(--warning)]"
-              >
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span className="flex-1">
-                  {[
-                    upcomingConflicts.guardian.length > 0 &&
-                      `${upcomingConflicts.guardian.length} Aufsichtslücke${upcomingConflicts.guardian.length === 1 ? "" : "n"}`,
-                    upcomingConflicts.vehicle.length > 0 &&
-                      `${upcomingConflicts.vehicle.length} Fahrzeugkonflikt${upcomingConflicts.vehicle.length === 1 ? "" : "e"}`,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                  <span className="font-normal opacity-80"> · nächste {CONFLICT_WINDOW_DAYS} Tage</span>
-                </span>
-                <ChevronDown className={`w-4 h-4 transition-transform ${conflictsOpen ? "rotate-180" : ""}`} />
-              </button>
-              {conflictsOpen && (
-                <div className="max-h-48 space-y-0.5 overflow-y-auto px-2 pb-2">
-                  {upcomingConflicts.guardian.map((w) => (
-                    <button
-                      key={`gw-${w.memberId}-${w.startTime.getTime()}`}
-                      type="button"
-                      onClick={() => showDay(w.startTime)}
-                      className="block w-full rounded-lg px-2 py-1 text-left text-sm hover:bg-[var(--warning)]/15"
-                    >
-                      <span className="text-[var(--muted-foreground)] tabular">
-                        {formatDate(w.startTime)} {formatTime(w.startTime)}–{formatTime(w.endTime)}
-                      </span>{" "}
-                      · <span className="font-medium">{w.memberName}</span> ohne Aufsicht
-                    </button>
-                  ))}
-                  {upcomingConflicts.vehicle.map((c) => {
-                    const vehicle = vehicles.find((v) => v.id === c.vehicleId);
-                    return (
+          {(upcomingConflicts.total > 0 || columnsTooNarrow) && (
+            <div className="cal-pin mt-3 flex items-start gap-2">
+            {upcomingConflicts.total > 0 && (
+              <div className="min-w-0 flex-1 rounded-xl border border-[var(--warning)]/50 bg-[var(--warning)]/10">
+                <button
+                  type="button"
+                  onClick={() => setConflictsOpen((o) => !o)}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium text-[var(--warning)]"
+                >
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span className="flex-1">
+                    {[
+                      upcomingConflicts.guardian.length > 0 &&
+                        `${upcomingConflicts.guardian.length} Aufsichtslücke${upcomingConflicts.guardian.length === 1 ? "" : "n"}`,
+                      upcomingConflicts.vehicle.length > 0 &&
+                        `${upcomingConflicts.vehicle.length} Fahrzeugkonflikt${upcomingConflicts.vehicle.length === 1 ? "" : "e"}`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    <span className="font-normal opacity-80"> · nächste {CONFLICT_WINDOW_DAYS} Tage</span>
+                  </span>
+                  <ChevronDown className={`w-4 h-4 transition-transform ${conflictsOpen ? "rotate-180" : ""}`} />
+                </button>
+                {conflictsOpen && (
+                  <div className="max-h-48 space-y-0.5 overflow-y-auto px-2 pb-2">
+                    {upcomingConflicts.guardian.map((w) => (
                       <button
-                        key={`vc-${c.a.key}-${c.b.key}`}
+                        key={`gw-${w.memberId}-${w.startTime.getTime()}`}
                         type="button"
-                        onClick={() => showDay(c.start)}
+                        onClick={() => showDay(w.startTime)}
                         className="block w-full rounded-lg px-2 py-1 text-left text-sm hover:bg-[var(--warning)]/15"
                       >
-                        <span className="text-[var(--muted-foreground)] tabular">{formatDate(c.start)}</span> ·{" "}
-                        <span className="font-medium">
-                          {vehicle ? `${vehicle.icon_emoji} ${vehicle.name}` : "Fahrzeug"}
+                        <span className="text-[var(--muted-foreground)] tabular">
+                          {formatDate(w.startTime)} {formatTime(w.startTime)}–{formatTime(w.endTime)}
                         </span>{" "}
-                        doppelt: „{c.a.appointment.title}“ / „{c.b.appointment.title}“
+                        · <span className="font-medium">{w.memberName}</span> ohne Aufsicht
                       </button>
-                    );
-                  })}
-                </div>
+                    ))}
+                    {upcomingConflicts.vehicle.map((c) => {
+                      const vehicle = vehicles.find((v) => v.id === c.vehicleId);
+                      return (
+                        <button
+                          key={`vc-${c.a.key}-${c.b.key}`}
+                          type="button"
+                          onClick={() => showDay(c.start)}
+                          className="block w-full rounded-lg px-2 py-1 text-left text-sm hover:bg-[var(--warning)]/15"
+                        >
+                          <span className="text-[var(--muted-foreground)] tabular">{formatDate(c.start)}</span> ·{" "}
+                          <span className="font-medium">
+                            {vehicle ? `${vehicle.icon_emoji} ${vehicle.name}` : "Fahrzeug"}
+                          </span>{" "}
+                          doppelt: „{c.a.appointment.title}“ / „{c.b.appointment.title}“
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+              {columnsTooNarrow && (
+                <button
+                  type="button"
+                  onClick={() => columnModeSetting.write(columnMode === "readable" ? "compact" : "readable")}
+                  aria-pressed={columnMode === "compact"}
+                  title={columnMode === "readable" ? "Kompakte Spalten (alles auf einen Blick)" : "Breitere Spalten (besser lesbar)"}
+                  aria-label={columnMode === "readable" ? "Kompakte Spalten" : "Breitere Spalten"}
+                  className="ml-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--accent)] hover:text-[var(--foreground)]"
+                >
+                  {columnMode === "readable" ? <FoldHorizontal className="w-4 h-4" /> : <UnfoldHorizontal className="w-4 h-4" />}
+                </button>
               )}
             </div>
           )}
 
           {/* Column names */}
           <div className="mt-3 flex pb-2">
-            <div className={`${TIME_GUTTER} shrink-0`} />
+            <div className={`${TIME_GUTTER} cal-gutter shrink-0`} />
             <div className="flex flex-1 gap-1 min-w-0">
               {columns.map((col) => (
                 <div
@@ -497,9 +569,9 @@ export default function CalendarView({ initialDay }: { initialDay?: string } = {
           </div>
         </div>
 
-        <div className="px-2 sm:px-4 pb-8">
+        <div className="px-2 sm:px-4 pb-8" style={readableStyle}>
           {/* Hero day */}
-          <div className="mb-2 pl-11 sm:pl-14">
+          <div className="cal-pin mb-2 pl-11 sm:pl-14">
             <DayBanner
               data={heroData}
               onOpen={openOccurrence}
@@ -521,7 +593,7 @@ export default function CalendarView({ initialDay }: { initialDay?: string } = {
               onOpen={openOccurrence}
             />
           </div>
-          <div className="mt-3 pl-11 sm:pl-14">
+          <div className="cal-pin mt-3 pl-11 sm:pl-14">
             <MealsStrip
               meal={mealsByDate.get(heroKey)}
               onEdit={() => setMealEditDate(heroKey)}
@@ -530,7 +602,7 @@ export default function CalendarView({ initialDay }: { initialDay?: string } = {
           </div>
 
           {/* Coming days */}
-          <div className="mt-8 mb-1 flex items-center justify-between gap-2 px-1">
+          <div className="cal-pin mt-8 mb-1 flex items-center justify-between gap-2 px-1">
             <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
               Kommende Tage
             </h2>
