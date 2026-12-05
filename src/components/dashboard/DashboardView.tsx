@@ -32,9 +32,11 @@ import {
   appointmentsByMember,
   familyParticipants,
   formatCountdown,
+  formatRelativeDay,
   formatRemaining,
   isOngoing,
   isPast,
+  nextAppointmentsByMember,
   type DashboardEntry,
 } from "@/lib/dashboard";
 import type { MealType } from "@/lib/recipes/stats";
@@ -58,6 +60,9 @@ import {
 const IMPORTANT_HINT = "Wichtig";
 /** Neutral grey for appointments that are already over */
 const PAST_COLOR = "var(--muted-foreground)";
+
+/** How far ahead "Als Nächstes" looks for each member's next appointment */
+const NEXT_LOOKAHEAD_DAYS = 14;
 
 const MEAL_SLOTS: { type: MealType; label: string; emoji: string }[] = [
   { type: "lunch", label: "Mittag", emoji: "🍽" },
@@ -97,6 +102,17 @@ export default function DashboardView() {
   const appointmentCount = new Set(
     [byMember.family, ...byMember.members.map((m) => m.entries)].flat().map((e) => e.occ.key)
   ).size;
+  // Steht heute nichts mehr an, je Person den nächsten Termin der kommenden Tage zeigen
+  const hasOpenToday = [byMember.family, ...byMember.members.map((m) => m.entries)]
+    .flat()
+    .some((e) => !isPast(e.occ, now));
+  const upcomingOccurrences = useMemo(
+    () => expandAppointments(appointments, today, addDays(today, NEXT_LOOKAHEAD_DAYS + 1), schoolHolidays),
+    [appointments, schoolHolidays, today]
+  );
+  const nextByMember = isToday && !hasOpenToday ? nextAppointmentsByMember(upcomingOccurrences, members, now) : null;
+  const nextMembers = nextByMember?.members.filter(({ entries }) => entries.length > 0) ?? [];
+  const hasNext = nextByMember !== null && (nextByMember.family.length > 0 || nextMembers.length > 0);
   const events = dayData.banner.filter((occ) => occ.appointment.is_event);
   const holidays = holidaysOn(dayKey, schoolHolidays);
   const meal = meals.find((m) => m.date === dayKey);
@@ -298,7 +314,7 @@ export default function DashboardView() {
           </p>
         ) : byMember.family.length === 0 && byMember.members.every(({ entries }) => entries.length === 0) ? (
           <p className="rounded-2xl border bg-[var(--card)] px-4 py-6 text-center text-sm text-[var(--muted-foreground)]">
-            {isToday ? "Heute stehen keine Termine an." : `${dayLabel[0].toUpperCase()}${dayLabel.slice(1)} stehen keine Termine an.`}
+            {isToday ? "Heute stehen keine Termine mehr an." : `${dayLabel[0].toUpperCase()}${dayLabel.slice(1)} stehen keine Termine an.`}
           </p>
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -333,6 +349,44 @@ export default function DashboardView() {
                 />
               ))}
           </div>
+        )}
+
+        {appointmentsOpen && hasNext && nextByMember && (
+          <>
+            <h3 className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
+              Als Nächstes
+            </h3>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {nextByMember.family.length > 0 && (
+                <DayCard
+                  name="Alle"
+                  color={ALL_COLUMN_COLOR}
+                  entries={nextByMember.family}
+                  now={now}
+                  showCountdown={false}
+                  headerLabel={formatRelativeDay(nextByMember.family[0].occ.occurrenceStart, today)}
+                  colorOf={ownerColor}
+                  vehicleOf={(id) => vehicles.find((v) => v.id === id)}
+                  participantsOf={(appt) => familyParticipants(appt, members)}
+                  onOpen={open}
+                />
+              )}
+              {nextMembers.map(({ member, entries }) => (
+                <DayCard
+                  key={member.id}
+                  name={member.name}
+                  color={member.color}
+                  entries={entries}
+                  now={now}
+                  showCountdown={false}
+                  headerLabel={formatRelativeDay(entries[0].occ.occurrenceStart, today)}
+                  colorOf={ownerColor}
+                  vehicleOf={(id) => vehicles.find((v) => v.id === id)}
+                  onOpen={open}
+                />
+              ))}
+            </div>
+          </>
         )}
 
         {openTodoCount > 0 && (
@@ -425,6 +479,7 @@ function DayCard({
   entries,
   now,
   showCountdown,
+  headerLabel,
   colorOf,
   vehicleOf,
   participantsOf,
@@ -436,6 +491,8 @@ function DayCard({
   now: Date;
   /** Countdowns only make sense for today */
   showCountdown: boolean;
+  /** Replaces the "n offen" count in the header, e.g. the day of a next appointment */
+  headerLabel?: string;
   colorOf: (occ: AppointmentOccurrence) => string;
   vehicleOf: (id: string) => { icon_emoji: string; name: string } | undefined;
   /** Only for "Alle": the participants when not everyone takes part, else null */
@@ -454,7 +511,7 @@ function DayCard({
       >
         <h3 className="truncate font-semibold">{name}</h3>
         <span className="text-xs font-medium opacity-80 tabular">
-          {open === 0 ? "alles erledigt" : `${open} offen`}
+          {headerLabel ?? (open === 0 ? "alles erledigt" : `${open} offen`)}
         </span>
       </header>
       <div className="flex flex-1 flex-col gap-1.5 p-2" style={{ backgroundColor: hexToRgba(cardColor, 0.05) }}>

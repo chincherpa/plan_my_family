@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { appointment, d, member, occurrence, participant } from "@/lib/utils/__fixtures__/calendar";
 import { buildDayData } from "@/components/calendar/model";
-import { appointmentsByMember, familyParticipants, formatCountdown, formatRemaining, isOngoing, isPast } from "./dashboard";
+import {
+  appointmentsByMember,
+  familyParticipants,
+  formatCountdown,
+  formatRelativeDay,
+  formatRemaining,
+  isOngoing,
+  isPast,
+  nextAppointmentsByMember,
+} from "./dashboard";
 
 const anna = member({ name: "Anna" });
 const ben = member({ name: "Ben" });
@@ -53,6 +62,59 @@ describe("appointmentsByMember", () => {
     const tomorrow = appointment({ owner_id: anna.id, start: "2026-06-02 09:00", end: "2026-06-02 10:00" });
     const data = buildDayData(day, [occurrence(tomorrow)], []);
     expect(appointmentsByMember(data, [anna]).members[0].entries).toEqual([]);
+  });
+});
+
+describe("nextAppointmentsByMember", () => {
+  const now = d("2026-06-01 18:00");
+
+  it("picks each member's earliest appointment from now on, including participations", () => {
+    const over = appointment({ title: "Vorbei", owner_id: anna.id, start: "2026-06-01 08:00", end: "2026-06-01 09:00" });
+    const later = appointment({ title: "Sport", owner_id: anna.id, start: "2026-06-04 17:00", end: "2026-06-04 18:00" });
+    const sooner = appointment({
+      title: "Arzt",
+      owner_id: anna.id,
+      start: "2026-06-03 08:00",
+      end: "2026-06-03 09:00",
+      participants: [participant(ben.id)],
+    });
+    const occs = [over, later, sooner].map((a) => occurrence(a));
+    const result = nextAppointmentsByMember(occs, [anna, ben], now);
+    expect(titles(result, anna.id)).toEqual(["Arzt"]);
+    expect(titles(result, ben.id)).toEqual(["Arzt*"]);
+  });
+
+  it("keeps the earliest all-family appointment separate and skips Ereignisse", () => {
+    const family = appointment({ title: "Ausflug", is_all_family: true, start: "2026-06-02 10:00", end: "2026-06-02 12:00" });
+    const laterFamily = appointment({ title: "Essen", is_all_family: true, start: "2026-06-05 10:00", end: "2026-06-05 12:00" });
+    const birthday = appointment({ title: "Geburtstag", is_event: true, owner_id: anna.id, start: "2026-06-02 00:00", end: "2026-06-03 00:00" });
+    const result = nextAppointmentsByMember([laterFamily, family, birthday].map((a) => occurrence(a)), [anna, ben], now);
+    expect(result.family.map((e) => e.occ.appointment.title)).toEqual(["Ausflug"]);
+    expect(titles(result, anna.id)).toEqual([]);
+  });
+
+  it("leaves members without upcoming appointments empty", () => {
+    const result = nextAppointmentsByMember([], [anna], now);
+    expect(result.members[0].entries).toEqual([]);
+    expect(result.family).toEqual([]);
+  });
+});
+
+describe("formatRelativeDay", () => {
+  const today = d("2026-06-01");
+
+  it("names the next two days", () => {
+    expect(formatRelativeDay(d("2026-06-01 18:00"), today)).toBe("Heute");
+    expect(formatRelativeDay(d("2026-06-02 08:00"), today)).toBe("Morgen");
+    expect(formatRelativeDay(d("2026-06-03 23:30"), today)).toBe("Übermorgen");
+  });
+
+  it("shows weekday and date further ahead", () => {
+    expect(formatRelativeDay(d("2026-06-04 09:00"), today)).toMatch(/^Do.*4\.6\.$/);
+  });
+
+  it("is not thrown off by the DST change", () => {
+    expect(formatRelativeDay(d("2026-10-26 09:00"), d("2026-10-25"))).toBe("Morgen");
   });
 });
 

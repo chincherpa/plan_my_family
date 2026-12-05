@@ -1,6 +1,7 @@
 import type { AppointmentWithParticipants, FamilyMember } from "@/lib/supabase/types";
 import type { AppointmentOccurrence } from "@/lib/utils/recurrence";
 import { placementsFor, type DayData } from "@/components/calendar/model";
+import { startOfDay } from "@/lib/utils";
 
 /** One appointment in a member's list on the dashboard. */
 export interface DashboardEntry {
@@ -45,6 +46,49 @@ export function appointmentsByMember(data: DayData, members: FamilyMember[]): Da
     members: members.map((member) => ({ member, entries: byMember.get(member.id) ?? [] })),
     family,
   };
+}
+
+/**
+ * Each member's next appointment starting at or after `from` — for the
+ * dashboard when nothing is left for today. Participations count, Ereignisse
+ * do not; the earliest all-family appointment goes to `family` instead.
+ */
+export function nextAppointmentsByMember(
+  occurrences: AppointmentOccurrence[],
+  members: FamilyMember[],
+  from: Date
+): DashboardDay {
+  const upcoming = occurrences
+    .filter((occ) => !occ.appointment.is_event && occ.occurrenceStart >= from)
+    .sort((a, b) => a.occurrenceStart.getTime() - b.occurrenceStart.getTime());
+  const next = new Map<string, DashboardEntry>();
+  let family: DashboardEntry | undefined;
+  for (const occ of upcoming) {
+    if (occ.appointment.is_all_family) {
+      family ??= { occ, isOwner: true };
+      continue;
+    }
+    for (const { columnId, isOwner } of placementsFor(occ, members)) {
+      if (!next.has(columnId)) next.set(columnId, { occ, isOwner });
+    }
+  }
+  return {
+    members: members.map((member) => {
+      const entry = next.get(member.id);
+      return { member, entries: entry ? [entry] : [] };
+    }),
+    family: family ? [family] : [],
+  };
+}
+
+/** "Heute", "Morgen", "Übermorgen", else e.g. "Do., 4.6." */
+export function formatRelativeDay(date: Date, today: Date): string {
+  // Gerundet, damit Tage mit Zeitumstellung (23/25 h) nicht stören
+  const days = Math.round((startOfDay(date).getTime() - startOfDay(today).getTime()) / 86_400_000);
+  if (days === 0) return "Heute";
+  if (days === 1) return "Morgen";
+  if (days === 2) return "Übermorgen";
+  return date.toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric" });
 }
 
 /**
