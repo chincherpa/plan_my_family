@@ -84,6 +84,7 @@ export default function DashboardView() {
   const today = useMemo(() => new Date(todayMs), [todayMs]);
   const [mealEdit, setMealEdit] = useState<MealType | null>(null);
   const [appointmentsOpen, setAppointmentsOpen] = useState(true);
+  const [nextOpen, setNextOpen] = useState(false);
   // Gewählter Tag; null = heute (folgt dann auch Mitternacht)
   const [pickedDay, setPickedDay] = useState<Date | null>(null);
   const day = pickedDay ?? today;
@@ -113,6 +114,9 @@ export default function DashboardView() {
   const nextByMember = isToday && !hasOpenToday ? nextAppointmentsByMember(upcomingOccurrences, members, now) : null;
   const nextMembers = nextByMember?.members.filter(({ entries }) => entries.length > 0) ?? [];
   const hasNext = nextByMember !== null && (nextByMember.family.length > 0 || nextMembers.length > 0);
+  const nextCount = nextByMember
+    ? new Set([nextByMember.family, ...nextMembers.map((m) => m.entries)].flat().map((e) => e.occ.key)).size
+    : 0;
   const events = dayData.banner.filter((occ) => occ.appointment.is_event);
   const holidays = holidaysOn(dayKey, schoolHolidays);
   const meal = meals.find((m) => m.date === dayKey);
@@ -354,8 +358,20 @@ export default function DashboardView() {
         {appointmentsOpen && hasNext && nextByMember && (
           <>
             <h3 className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
-              Als Nächstes
+              <button
+                type="button"
+                onClick={() => setNextOpen((o) => !o)}
+                aria-expanded={nextOpen}
+                className="-mx-1 flex items-center gap-1 rounded-md px-1 py-0.5 uppercase tracking-wide hover:bg-[var(--accent)] hover:text-[var(--foreground)]"
+              >
+                <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", !nextOpen && "-rotate-90")} />
+                Als Nächstes
+                {!nextOpen && nextCount > 0 && (
+                  <span className="normal-case tracking-normal font-normal">· {nextCount}</span>
+                )}
+              </button>
             </h3>
+            {nextOpen && (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {nextByMember.family.length > 0 && (
                 <DayCard
@@ -386,6 +402,7 @@ export default function DashboardView() {
                 />
               ))}
             </div>
+            )}
           </>
         )}
 
