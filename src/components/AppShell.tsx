@@ -66,17 +66,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       const requestVersion = ++loadVersion.current;
       if (showSpinner) setLoading(true);
       try {
-        const {
-          data: { user },
-          error: authError,
-        } = await supabase.auth.getUser();
-        if (!user || authError) throw authError ?? new Error("Nicht angemeldet.");
+        // getClaims() prüft das JWT lokal (ES256, Schlüssel gecacht) – kein
+        // Roundtrip zum Auth-Server bei jedem (Realtime-)Neuladen.
+        const { data: claimsData, error: authError } = await supabase.auth.getClaims();
+        const userId = claimsData?.claims.sub;
+        if (!userId || authError) throw authError ?? new Error("Nicht angemeldet.");
 
         // Get family via member
         const { data: memberDataRaw, error: memberError } = await supabase
           .from("family_members")
           .select("*")
-          .eq("user_id", user.id)
+          .eq("user_id", userId)
           .maybeSingle();
 
         const memberData = memberDataRaw as FamilyMember | null;
