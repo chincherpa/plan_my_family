@@ -5,11 +5,10 @@ import { START_PAGE_SCRIPT } from "@/lib/startPage";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Lokale JWT-Prüfung statt Roundtrip zum Auth-Server (siehe proxy.ts)
+  const { data } = await supabase.auth.getClaims();
 
-  if (!user) redirect("/login");
+  if (!data?.claims) redirect("/login");
 
   return (
     <>

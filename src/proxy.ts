@@ -28,9 +28,11 @@ export async function proxy(request: NextRequest) {
     }
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims() prüft das JWT lokal (Signaturschlüssel werden gecacht) und
+  // frischt die Sitzung bei Bedarf auf. getUser() fragte bei jeder Navigation
+  // den Supabase-Auth-Server ab – ein voller Netzwerk-Roundtrip pro Seitenwechsel.
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims ?? null;
 
   const isAuthPage = request.nextUrl.pathname.startsWith("/login");
 
