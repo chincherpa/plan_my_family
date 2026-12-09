@@ -5,6 +5,8 @@ import {
   EVENT_COLOR,
   HOLIDAY_COLOR,
   buildDayData,
+  examSubject,
+  isExamTitle,
   parseColumnMode,
   parseDayFilter,
   readableGridWidth,
@@ -12,6 +14,9 @@ import {
   READABLE_SIDE_SLOT_PX,
   sideBarItems,
   sideGutterWidth,
+  studyAlpha,
+  studyBeamsOn,
+  studyCountdown,
   upcomingDays,
 } from "./model";
 
@@ -117,5 +122,54 @@ describe("readableGridWidth", () => {
     expect(readableGridWidth(6, 1)).toBe(6 * READABLE_COLUMN_PX + 5 * 4 + sideGutterWidth(1, READABLE_SIDE_SLOT_PX));
     expect(sideGutterWidth(1, READABLE_SIDE_SLOT_PX)).toBeGreaterThan(sideGutterWidth(1));
     expect(readableGridWidth(0, 0)).toBe(0);
+  });
+});
+
+describe("Lernstrahl vor Klassenarbeiten", () => {
+  const ka = appointment({ title: "KA Mathe", start: "2027-11-10 08:00", end: "2027-11-10 09:30" });
+  const other = appointment({ title: "Karate", start: "2027-11-10 15:00", end: "2027-11-10 16:00" });
+
+  it("erkennt Klassenarbeiten am Titelanfang „KA “", () => {
+    expect(isExamTitle("KA Mathe")).toBe(true);
+    expect(isExamTitle("  ka Englisch")).toBe(true);
+    expect(isExamTitle("Karate")).toBe(false);
+    expect(isExamTitle("KA")).toBe(false);
+    expect(isExamTitle("Elternabend KA Mathe")).toBe(false);
+    expect(examSubject("KA  Mathe ")).toBe("Mathe");
+  });
+
+  it("zeigt die Lernzeit 7 Tage vorher bis zum KA-Tag", () => {
+    const occs = [occurrence(ka), occurrence(other)];
+    const days = (date: string) => studyBeamsOn(d(date), occs).map((b) => b.daysLeft);
+    expect(days("2027-11-02")).toEqual([]);
+    expect(days("2027-11-03")).toEqual([7]);
+    expect(days("2027-11-09")).toEqual([1]);
+    expect(days("2027-11-10")).toEqual([0]);
+    expect(days("2027-11-11")).toEqual([]);
+  });
+
+  it("zählt Kalendertage auch über die Zeitumstellung", () => {
+    const occ = occurrence(appointment({ title: "KA Deutsch", start: "2027-11-01 08:00", end: "2027-11-01 09:00" }));
+    // Ende der Sommerzeit am 31.10.2027
+    expect(studyBeamsOn(d("2027-10-28"), [occ]).map((b) => b.daysLeft)).toEqual([4]);
+  });
+
+  it("legt die Lernzeit in buildDayData ab, nächste Klassenarbeit zuerst", () => {
+    const later = appointment({ title: "KA Englisch", start: "2027-11-12 08:00", end: "2027-11-12 09:00" });
+    const data = buildDayData(d("2027-11-08"), [occurrence(later), occurrence(ka)], []);
+    expect(data.study.map((b) => [b.subject, b.daysLeft])).toEqual([
+      ["Mathe", 2],
+      ["Englisch", 4],
+    ]);
+  });
+
+  it("wird zur Klassenarbeit hin kräftiger", () => {
+    const alphas = [7, 6, 3, 1, 0].map(studyAlpha);
+    expect(alphas).toEqual([...alphas].sort((a, b) => a - b));
+    expect(studyAlpha(7)).toBeGreaterThan(0);
+  });
+
+  it("formuliert den Countdown", () => {
+    expect([0, 1, 3].map(studyCountdown)).toEqual(["heute", "morgen", "in 3 Tagen"]);
   });
 });

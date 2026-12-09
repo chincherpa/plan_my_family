@@ -30,6 +30,74 @@ export interface DayData {
   /** All-day appointments and events (Geburtstage, Feiertage, …). */
   banner: AppointmentOccurrence[];
   warnings: GuardianWarning[];
+  /** Klassenarbeiten der nächsten Tage, auf die an diesem Tag gelernt wird (nächste zuerst). */
+  study: StudyBeam[];
+}
+
+/** So viele Tage vor einer Klassenarbeit beginnt die Lernzeit. */
+export const STUDY_LEAD_DAYS = 7;
+/** Farbe des Lernstrahls — bewusst keine Personenfarbe. */
+export const STUDY_COLOR = "#f59e0b";
+/** Deckkraft des Strahls direkt vor der Klassenarbeit. */
+const STUDY_MAX_ALPHA = 0.42;
+
+/** Titel „KA …“ (Groß-/Kleinschreibung egal) = Klassenarbeit. */
+export function isExamTitle(title: string): boolean {
+  return /^ka\s+\S/i.test(title.trimStart());
+}
+
+/** „KA Mathe“ → „Mathe“. */
+export function examSubject(title: string): string {
+  return title.trimStart().replace(/^ka\s+/i, "").trim();
+}
+
+/** Eine Klassenarbeit aus Sicht eines Tages ihrer Lernzeit. */
+export interface StudyBeam {
+  occ: AppointmentOccurrence;
+  subject: string;
+  /** Ganze Kalendertage bis zur Klassenarbeit (0 = heute ist die KA). */
+  daysLeft: number;
+}
+
+/** Ganze Kalendertage von `from` bis `to` (beide lokal, Sommerzeit-fest). */
+export function calendarDaysBetween(from: Date, to: Date): number {
+  const a = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  const b = new Date(to.getFullYear(), to.getMonth(), to.getDate());
+  return Math.round((b.getTime() - a.getTime()) / 86_400_000);
+}
+
+/** Klassenarbeiten, deren Lernzeit `day` einschließt — nächste zuerst. */
+export function studyBeamsOn(day: Date, occurrences: AppointmentOccurrence[]): StudyBeam[] {
+  const beams: StudyBeam[] = [];
+  for (const occ of occurrences) {
+    const appt = occ.appointment;
+    if (appt.is_event || !isExamTitle(appt.title)) continue;
+    const daysLeft = calendarDaysBetween(day, occ.occurrenceStart);
+    if (daysLeft < 0 || daysLeft > STUDY_LEAD_DAYS) continue;
+    beams.push({ occ, subject: examSubject(appt.title), daysLeft });
+  }
+  return beams.sort((a, b) => a.occ.occurrenceStart.getTime() - b.occ.occurrenceStart.getTime());
+}
+
+/**
+ * Deckkraft des Strahls `daysLeft` Tage vor der Klassenarbeit (Bruchteile
+ * erlaubt): blass am Anfang der Lernzeit, kräftig direkt davor.
+ */
+export function studyAlpha(daysLeft: number): number {
+  const x = Math.min(Math.max(daysLeft, 0), STUDY_LEAD_DAYS + 1);
+  return STUDY_MAX_ALPHA * (1 - x / (STUDY_LEAD_DAYS + 1));
+}
+
+/** Countdown-Text: „heute“, „morgen“, „in 3 Tagen“. */
+export function studyCountdown(daysLeft: number): string {
+  if (daysLeft <= 0) return "heute";
+  if (daysLeft === 1) return "morgen";
+  return `in ${daysLeft} Tagen`;
+}
+
+/** Kurzform für schmale Spalten: „heute“, „morgen“, „3 T.“ */
+export function studyCountdownShort(daysLeft: number): string {
+  return daysLeft <= 1 ? studyCountdown(daysLeft) : `${daysLeft} T.`;
 }
 
 /**
@@ -166,6 +234,7 @@ export function buildDayData(
     timed,
     banner,
     warnings: warnings.filter((w) => w.startTime < end && w.endTime > start),
+    study: studyBeamsOn(day, occurrences),
   };
 }
 
@@ -213,4 +282,17 @@ export function upcomingDays(from: Date, count: number, filter: DayFilter, maxDa
     if (matchesDayFilter(d, filter)) days.push(d);
   }
   return days;
+}
+
+/** Lernstrahlen eines Tages je Spalte (Kind), über {@link placementsFor}. */
+export function studyByColumn(study: StudyBeam[], columns: Column[]): Map<string, StudyBeam[]> {
+  const map = new Map<string, StudyBeam[]>();
+  for (const beam of study) {
+    for (const { columnId } of placementsFor(beam.occ, columns)) {
+      const list = map.get(columnId) ?? [];
+      list.push(beam);
+      map.set(columnId, list);
+    }
+  }
+  return map;
 }

@@ -3,20 +3,90 @@ import { useMemo, useSyncExternalStore } from "react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { useAppointmentMenu } from "./AppointmentMenu";
 import { CSS } from "@dnd-kit/utilities";
-import { Bell, Car, CircleHelp, MapPin, Repeat } from "lucide-react";
+import { Bell, Car, CircleHelp, GraduationCap, MapPin, Repeat } from "lucide-react";
 import { useDataStore } from "@/lib/store/dataStore";
 import { assignLanes } from "@/lib/utils/lanes";
 import { formatTime, hexToRgba, localDateStr, readableTextColor } from "@/lib/utils";
 import type { AppointmentOccurrence } from "@/lib/utils/recurrence";
 import {
+  STUDY_COLOR,
   TENTATIVE_HINT,
   TENTATIVE_OPACITY,
+  isExamTitle,
   placementsFor,
   sideBarItems,
+  studyAlpha,
+  studyByColumn,
+  studyCountdown,
+  studyCountdownShort,
   SIDE_BAR_SLOT_PX,
   type Column,
   type DayData,
+  type StudyBeam,
 } from "./model";
+
+/** Leuchten um eine Klassenarbeit: das Ziel, auf das der Lernstrahl zeigt. */
+export const EXAM_GLOW = `0 0 0 2px ${STUDY_COLOR}, 0 0 14px 2px ${hexToRgba(STUDY_COLOR, 0.75)}`;
+
+export function studyTitle(beams: StudyBeam[]): string {
+  return beams
+    .map((b) => `Lernzeit: ${b.occ.appointment.title} · ${studyCountdown(b.daysLeft)}`)
+    .join("\n");
+}
+
+/**
+ * Hintergrund einer Spalte während der Lernzeit vor einer Klassenarbeit:
+ * ein Farbverlauf, der von Tag zu Tag kräftiger wird und so wie ein Strahl
+ * auf die Klassenarbeit zuläuft, dazu eine leuchtende Kante links.
+ * `endFraction` (0–1) kürzt den Strahl am KA-Tag bis zum Beginn der Arbeit.
+ */
+export function StudyBeamLayer({
+  beams,
+  endFraction = 1,
+  label = "full",
+}: {
+  beams: StudyBeam[];
+  endFraction?: number;
+  label?: "full" | "short" | "none";
+}) {
+  if (beams.length === 0) return null;
+  const next = beams[0];
+  // Am KA-Tag selbst: voller Strahl bis zur Arbeit, danach nichts mehr
+  const top = studyAlpha(next.daysLeft);
+  const bottom = next.daysLeft === 0 ? top : studyAlpha(next.daysLeft - 1);
+  const gradient = `linear-gradient(to bottom, ${hexToRgba(STUDY_COLOR, top)}, ${hexToRgba(STUDY_COLOR, bottom)})`;
+  const edge = `linear-gradient(to bottom, ${hexToRgba(STUDY_COLOR, Math.min(top * 2.2, 1))}, ${hexToRgba(
+    STUDY_COLOR,
+    Math.min(bottom * 2.2, 1)
+  )})`;
+  const upcoming = beams.filter((b) => b.daysLeft > 0);
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute inset-x-0 top-0 rounded-lg"
+      style={{ height: `${Math.max(Math.min(endFraction, 1), 0) * 100}%`, background: gradient, zIndex: -1 }}
+    >
+      <div
+        className="absolute inset-y-0 left-0 w-1 rounded-full"
+        style={{ background: edge, boxShadow: `0 0 8px ${hexToRgba(STUDY_COLOR, bottom * 1.6)}` }}
+      />
+      {label !== "none" && upcoming.length > 0 && (
+        <div className="absolute inset-x-1.5 top-0.5 flex flex-col gap-0.5">
+          {upcoming.map((b) => (
+            <span
+              key={b.occ.key}
+              className="truncate text-[10px] font-semibold leading-tight"
+              style={{ color: STUDY_COLOR }}
+            >
+              📚 {label === "full" ? b.occ.appointment.title : b.subject} ·{" "}
+              {label === "full" ? `noch ${b.daysLeft === 1 ? "1 Tag" : `${b.daysLeft} Tage`}` : studyCountdownShort(b.daysLeft)}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 const noopSubscribe = () => () => {};
 
@@ -95,6 +165,8 @@ export default function DayTimeline({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.timed, columns, windowStart, windowMinutes]);
 
+  const studyMap = useMemo(() => studyByColumn(data.study, columns), [data.study, columns]);
+
   const hours = Array.from({ length: endHour - startHour + 1 }, (_, i) => startHour + i);
   const nowMin = (now.getTime() - windowStart.getTime()) / 60000;
   // The now-line depends on the wall clock, which differs between server and
@@ -134,6 +206,8 @@ export default function DayTimeline({
             column={col}
             placed={byColumn.get(col.id) ?? []}
             warnings={data.warnings.filter((w) => w.memberId === col.id)}
+            study={studyMap.get(col.id) ?? []}
+            windowMinutes={windowMinutes}
             toMin={toMin}
             pxPerMin={pxPerMin}
             height={height}
@@ -273,6 +347,8 @@ function TimelineColumn({
   column,
   placed,
   warnings,
+  study,
+  windowMinutes,
   toMin,
   pxPerMin,
   height,
@@ -285,6 +361,8 @@ function TimelineColumn({
   column: Column;
   placed: Placed[];
   warnings: DayData["warnings"];
+  study: StudyBeam[];
+  windowMinutes: number;
   toMin: (d: Date) => number;
   pxPerMin: number;
   height: number;
@@ -299,6 +377,12 @@ function TimelineColumn({
     data: { columnId: column.id },
   });
   const lanes = useMemo(() => assignLanes(placed), [placed]);
+  // Am KA-Tag endet der Strahl am Beginn der (ersten) Arbeit; ganztägig = ganzer Tag
+  const examToday = study.find((b) => b.daysLeft === 0);
+  const beamEnd =
+    examToday && !examToday.occ.appointment.is_all_day
+      ? toMin(examToday.occ.occurrenceStart) / windowMinutes
+      : 1;
 
   function handleClick(e: React.MouseEvent<HTMLDivElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -310,11 +394,12 @@ function TimelineColumn({
     <div
       ref={setNodeRef}
       onClick={handleClick}
-      className={`relative flex-1 min-w-0 cursor-pointer rounded-lg border border-[var(--gridline)] transition-colors ${
+      className={`relative isolate flex-1 min-w-0 cursor-pointer rounded-lg border border-[var(--gridline)] transition-colors ${
         isOver ? "bg-[var(--primary)]/10" : "bg-[var(--lane)]/60 hover:bg-[var(--lane-alt)]"
       }`}
       style={{ height }}
     >
+      <StudyBeamLayer beams={study} endFraction={beamEnd} />
       {warnings.map((w) => {
         const top = toMin(w.startTime) * pxPerMin;
         const h = (toMin(w.endTime) - toMin(w.startTime)) * pxPerMin;
@@ -378,6 +463,7 @@ function TimelineBlock({
   const owner = members.find((m) => m.id === appt.owner_id);
   const color = appt.is_all_family ? "#6366f1" : owner?.color ?? "#6366f1";
   const vehicle = vehicles.find((v) => v.id === appt.vehicle_id);
+  const isExam = isExamTitle(appt.title);
 
   // Rule-generated occurrences must not be dragged: the update would
   // rewrite the series' base appointment. Participant copies are read-only.
@@ -453,18 +539,20 @@ function TimelineBlock({
         className={`relative overflow-hidden rounded-md px-1.5 py-1 text-[11px] leading-tight shadow-sm ${
           isDragging ? "shadow-xl ring-2 ring-white/40" : ""
         } ${hasConflict ? "ring-2 ring-[var(--warning)]" : ""}`}
-        style={
-          isOwner
+        style={{
+          ...(isOwner
             ? { height: blockHeight, backgroundColor: color, color: readableTextColor(color) }
             : {
                 height: blockHeight,
                 backgroundColor: hexToRgba(color, 0.14),
                 border: `1.5px dashed ${color}`,
                 color: "var(--foreground)",
-              }
-        }
+              }),
+          ...(isExam && !hasConflict ? { boxShadow: EXAM_GLOW } : {}),
+        }}
       >
         <div className="flex items-start gap-1">
+          {isExam && <GraduationCap className="w-3 h-3 shrink-0 mt-px" aria-label="Klassenarbeit" />}
           {appt.is_reminder && <Bell className="w-3 h-3 shrink-0 mt-px" aria-label="Erinnerung" />}
           <span className="font-semibold break-words line-clamp-2 flex-1 min-w-0">{appt.title}</span>
           {appt.is_tentative && <CircleHelp className="w-3 h-3 shrink-0" aria-label={TENTATIVE_HINT} />}

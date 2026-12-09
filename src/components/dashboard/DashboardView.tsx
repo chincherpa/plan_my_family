@@ -53,9 +53,11 @@ import {
   HOLIDAY_COLOR,
   TENTATIVE_HINT,
   TENTATIVE_OPACITY,
+  STUDY_LEAD_DAYS,
   buildDayData,
   eventEmoji,
 } from "@/components/calendar/model";
+import { StudyChips } from "@/components/calendar/DayParts";
 
 const IMPORTANT_HINT = "Wichtig";
 /** Neutral grey for appointments that are already over */
@@ -94,7 +96,13 @@ export default function DashboardView() {
   const keymap = useKeymap();
 
   const dayData = useMemo(() => {
-    const occurrences = expandAppointments(appointments, addDays(day, -1), addDays(day, 2), schoolHolidays);
+    // + Lernzeit, damit die Klassenarbeiten der nächsten Tage mit drin sind
+    const occurrences = expandAppointments(
+      appointments,
+      addDays(day, -1),
+      addDays(day, 2 + STUDY_LEAD_DAYS),
+      schoolHolidays
+    );
     return buildDayData(day, occurrences, []);
   }, [appointments, schoolHolidays, day]);
 
@@ -118,6 +126,7 @@ export default function DashboardView() {
     ? new Set([nextByMember.family, ...nextMembers.map((m) => m.entries)].flat().map((e) => e.occ.key)).size
     : 0;
   const events = dayData.banner.filter((occ) => occ.appointment.is_event);
+  const study = dayData.study.filter((b) => b.daysLeft > 0);
   const holidays = holidaysOn(dayKey, schoolHolidays);
   const meal = meals.find((m) => m.date === dayKey);
   // Alle offenen Todos; oben die fälligen (Frist an diesem Tag, heute auch alles
@@ -261,7 +270,7 @@ export default function DashboardView() {
           </Link>
         </header>
 
-        {(holidays.length > 0 || events.length > 0) && (
+        {(holidays.length > 0 || events.length > 0 || study.length > 0) && (
           <div className="mt-3 flex flex-wrap gap-1.5">
             {holidays.map((h) => (
               <span
@@ -295,6 +304,7 @@ export default function DashboardView() {
                 </button>
               );
             })}
+            <StudyChips beams={study} onOpen={open} />
           </div>
         )}
 
