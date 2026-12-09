@@ -47,6 +47,7 @@ import {
   parseDayFilter,
   READABLE_SIDE_SLOT_PX,
   readableGridWidth,
+  STUDY_LEAD_DAYS,
   sideBarItems,
   upcomingDays,
   type Column,
@@ -197,7 +198,8 @@ export default function CalendarView({ initialDay }: { initialDay?: string } = {
   const rangeStart = useMemo(() => addDays(heroDay < today ? heroDay : today, -1), [heroDay, today]);
   const rangeEnd = useMemo(() => {
     const last = upcomingDayList[upcomingDayList.length - 1] ?? heroDay;
-    const listEnd = addDays(last, 2);
+    // + Lernzeit: der Strahl eines Tages zeigt auf Klassenarbeiten bis zu 7 Tage später
+    const listEnd = addDays(last, 2 + STUDY_LEAD_DAYS);
     const conflictEnd = addDays(today, CONFLICT_WINDOW_DAYS + 1);
     return listEnd > conflictEnd ? listEnd : conflictEnd;
   }, [heroDay, today, upcomingDayList]);
