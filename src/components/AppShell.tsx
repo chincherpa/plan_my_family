@@ -2,11 +2,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
-import { Calendar, Settings, UtensilsCrossed, ListTodo, Cake, StickyNote, LayoutDashboard } from "lucide-react";
+import { Calendar, Settings, UtensilsCrossed, ListTodo, Cake, StickyNote, LayoutDashboard, Gift, Ellipsis } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { fetchAll } from "@/lib/supabase/fetchAll";
 import { useDataStore } from "@/lib/store/dataStore";
 import { useCalendarStore } from "@/lib/store/calendarStore";
 import { cn } from "@/lib/utils";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import ThemeToggle, { toggleTheme } from "@/components/ThemeToggle";
 import ShortcutHelpDialog from "@/components/shortcuts/ShortcutHelpDialog";
 import VoiceAppointment from "@/components/voice/VoiceAppointment";
@@ -26,6 +28,8 @@ import type {
 } from "@/lib/supabase/types";
 
 const REFETCH_DEBOUNCE_MS = 250;
+/** Auf dem Handy hinter „Mehr“ — acht Einträge passen nicht lesbar in die Leiste. */
+const PHONE_MORE_HREFS = ["/vouchers", "/settings"];
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -53,6 +57,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const openTodoCount = todos.filter((t) => !t.is_done).length;
   const loadVersion = useRef(0);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   useEffect(() => {
     const supabase = createClient();
@@ -102,16 +107,27 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             .eq("family_id", familyId)
             .order("sort_order"),
           supabase.from("vehicles").select("*").eq("family_id", familyId),
-          supabase
-            .from("appointments")
-            .select("*, participants:appointment_participants(*)")
-            .eq("family_id", familyId),
-          supabase.from("meals").select("*").eq("family_id", familyId),
-          supabase
-            .from("todos")
-            .select("*, items:todo_items(*)")
-            .eq("family_id", familyId)
-            .order("created_at"),
+          // Diese Tabellen wachsen mit der Zeit über das Zeilenlimit der API hinaus
+          fetchAll((from, to) =>
+            supabase
+              .from("appointments")
+              .select("*, participants:appointment_participants(*)")
+              .eq("family_id", familyId)
+              .order("id")
+              .range(from, to)
+          ),
+          fetchAll((from, to) =>
+            supabase.from("meals").select("*").eq("family_id", familyId).order("id").range(from, to)
+          ),
+          fetchAll((from, to) =>
+            supabase
+              .from("todos")
+              .select("*, items:todo_items(*)")
+              .eq("family_id", familyId)
+              .order("created_at")
+              .order("id")
+              .range(from, to)
+          ),
           supabase.from("school_holidays").select("*").eq("family_id", familyId),
         ]);
 
@@ -229,6 +245,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   useShortcut("goMeals", () => router.push("/meals"));
   useShortcut("goAnniversaries", () => router.push("/anniversaries"));
   useShortcut("goNotes", () => router.push("/notes"));
+  useShortcut("goVouchers", () => router.push("/vouchers"));
   useShortcut("goSettings", () => router.push("/settings"));
   useShortcut("goTodos", () => router.push("/todos"));
   useShortcut("toggleTheme", toggleTheme);
@@ -246,6 +263,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/meals", label: "Essen", icon: UtensilsCrossed, shortcut: "goMeals" },
     { href: "/anniversaries", label: "Jahrestage", icon: Cake, shortcut: "goAnniversaries" },
     { href: "/notes", label: "Notizen", icon: StickyNote, shortcut: "goNotes" },
+    { href: "/vouchers", label: "Gutscheine", icon: Gift, shortcut: "goVouchers" },
     { href: "/settings", label: "Einstellungen", icon: Settings, shortcut: "goSettings" },
   ];
 
@@ -259,6 +277,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         ? "text-[var(--foreground)] bg-[var(--accent)]"
         : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
     );
+
+  const phoneLinks = links.filter((l) => !PHONE_MORE_HREFS.includes(l.href));
+  const phoneMoreLinks = links.filter((l) => PHONE_MORE_HREFS.includes(l.href));
 
   // Offene Todos als Zähler am Todo-Eintrag
   const navIcon = (href: string, Icon: typeof Calendar) => (
@@ -304,12 +325,39 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         {/* Bottom bar — phone */}
         <nav className="md:hidden pb-safe shrink-0 border-t border-[var(--border)] bg-[var(--card)]">
           <div className="grid grid-cols-7 gap-0.5 px-1 py-1.5">
-            {links.map(({ href, label, icon: Icon }) => (
+            {phoneLinks.map(({ href, label, icon: Icon }) => (
               <Link key={href} href={href} className={cn(navItem(isActive(href)), "h-14")}>
                 {navIcon(href, Icon)}
-                {label === "Einstellungen" ? "Setup" : label}
+                {label}
               </Link>
             ))}
+            <Popover open={moreOpen} onOpenChange={setMoreOpen}>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className={cn(navItem(phoneMoreLinks.some((l) => isActive(l.href))), "h-14")}
+                >
+                  <Ellipsis className="h-5 w-5" />
+                  Mehr
+                </button>
+              </PopoverTrigger>
+              <PopoverContent side="top" align="end" className="w-52">
+                {phoneMoreLinks.map(({ href, label, icon: Icon }) => (
+                  <Link
+                    key={href}
+                    href={href}
+                    onClick={() => setMoreOpen(false)}
+                    className={cn(
+                      "flex items-center gap-3 rounded-md px-3 py-3 text-sm font-medium hover:bg-[var(--accent)]",
+                      isActive(href) && "bg-[var(--accent)]"
+                    )}
+                  >
+                    <Icon className="h-5 w-5" />
+                    {label}
+                  </Link>
+                ))}
+              </PopoverContent>
+            </Popover>
           </div>
         </nav>
       </div>

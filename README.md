@@ -43,6 +43,9 @@ Familienmitglied, plus die Spalten „Alle" (Familienausflüge) und „Ereigniss
   (erziehungsberechtigte Mitglieder) in den Einstellungen. Die Datenbank prüft die PIN bei jedem
   Zugriff auf private Notizen (Migrationen 025/030), nach 5 Fehlversuchen ist sie 5 Minuten
   gesperrt; der private Bereich sperrt sich beim Verlassen der Seite und nach 5 Minuten ohne Eingabe.
+- **Gutscheine** — Seite `/vouchers` (Taste `6`, auf dem Handy unter „Mehr“): wofür, geschenkt von,
+  bekommen von, wer darf mit, gültig bis und Notizen (Migration 035). Gruppiert nach „Läuft bald ab“
+  (60 Tage), gültig, abgelaufen und eingelöst.
 - **Todos** — eigene Seite (`/todos`, Taste `L`), gebaut gegen den Mental Load (Migration 027):
   - **Schnelleingabe** mit Kurzschreibweisen: `Turnbeutel packen @Lena morgen 7:30 !!` setzt
     Bearbeiter, Frist, Uhrzeit und Priorität; `wöchentlich`/`monatlich` … macht daraus eine Wiederholung.

@@ -467,6 +467,47 @@ export interface Database {
           },
         ];
       };
+      vouchers: {
+        Row: {
+          id: string;
+          family_id: string;
+          title: string;
+          given_by: string | null;
+          recipient_ids: string[];
+          participant_ids: string[];
+          /** Letzter gültiger Tag "YYYY-MM-DD", null = kein Ablaufdatum */
+          valid_until: string | null;
+          notes: string | null;
+          /** Tag der Einlösung "YYYY-MM-DD", null = noch offen */
+          redeemed_on: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          family_id: string;
+          title: string;
+          given_by?: string | null;
+          recipient_ids?: string[];
+          participant_ids?: string[];
+          valid_until?: string | null;
+          notes?: string | null;
+          redeemed_on?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          family_id?: string;
+          title?: string;
+          given_by?: string | null;
+          recipient_ids?: string[];
+          participant_ids?: string[];
+          valid_until?: string | null;
+          notes?: string | null;
+          redeemed_on?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
       member_telegram: {
         Row: {
           member_id: string;
@@ -564,6 +605,7 @@ export type Appointment = Database["public"]["Tables"]["appointments"]["Row"];
 export type AppointmentParticipant = Database["public"]["Tables"]["appointment_participants"]["Row"];
 export type Meal = Database["public"]["Tables"]["meals"]["Row"];
 export type SchoolHoliday = Database["public"]["Tables"]["school_holidays"]["Row"];
+export type Voucher = Database["public"]["Tables"]["vouchers"]["Row"];
 export type Todo = Database["public"]["Tables"]["todos"]["Row"];
 export type TodoItem = Database["public"]["Tables"]["todo_items"]["Row"];
 
