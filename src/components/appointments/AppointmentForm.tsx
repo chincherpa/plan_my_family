@@ -199,9 +199,11 @@ function TimeSelect({ value, onChange }: { value: string; onChange: (v: string) 
 
 interface AppointmentFormProps {
   onClose: () => void;
+  /** Nach dem Anlegen eines neuen Termins (nicht beim Bearbeiten) */
+  onCreated?: (appointment: AppointmentWithParticipants) => void;
 }
 
-export default function AppointmentForm({ onClose }: AppointmentFormProps) {
+export default function AppointmentForm({ onClose, onCreated }: AppointmentFormProps) {
   const {
     members,
     vehicles,
@@ -211,7 +213,7 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
     addAppointment,
     updateAppointment,
   } = useDataStore();
-  const { formInitialDate, formMemberId, formOccurrenceStart, selectedAppointmentId } =
+  const { formInitialDate, formMemberId, formOccurrenceStart, formPrefill, selectedAppointmentId } =
     useCalendarStore();
 
   const storedAppt = selectedAppointmentId
@@ -258,15 +260,16 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
       allDayStartDate: toDatePart(now),
       allDayEndDate: toDatePart(now),
       ownerId:
-        formMemberId && formMemberId !== "all" && formMemberId !== "events"
+        formPrefill?.ownerId ??
+        (formMemberId && formMemberId !== "all" && formMemberId !== "events"
           ? formMemberId
-          : members[0]?.id ?? "",
+          : members[0]?.id ?? ""),
     };
   });
 
   // Form state
-  const [title, setTitle] = useState(existingAppt?.title ?? "");
-  const [notes, setNotes] = useState(existingAppt?.notes ?? "");
+  const [title, setTitle] = useState(existingAppt?.title ?? formPrefill?.title ?? "");
+  const [notes, setNotes] = useState(existingAppt?.notes ?? formPrefill?.notes ?? "");
   const [location, setLocation] = useState(existingAppt?.location ?? "");
   /** Ort automatisch vom letzten Termin mit gleichem Titel übernommen (nur neue Termine) */
   const [locationAutofill, setLocationAutofill] = useState<LocationAutofill | null>(null);
@@ -274,7 +277,7 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
   const locationTouched = useRef(false);
   const [ownerId, setOwnerId] = useState<string>(initial.ownerId);
   const [isAllFamily, setIsAllFamily] = useState(
-    existingAppt ? existingAppt.is_all_family : formMemberId === "all"
+    existingAppt ? existingAppt.is_all_family : (formPrefill?.isAllFamily ?? formMemberId === "all")
   );
   const [isAllDay, setIsAllDay] = useState(existingAppt?.is_all_day ?? false);
   const [allDayStartDate, setAllDayStartDate] = useState(initial.allDayStartDate);
@@ -289,6 +292,8 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
       ? existingAppt.is_all_family && existingAppt.participants.length === 0
         ? members.map((m) => m.id) // legacy all-family row: everyone
         : existingAppt.participants.map((p) => p.member_id)
+      : formPrefill
+      ? formPrefill.participantIds
       : formMemberId === "all"
       ? members.map((m) => m.id)
       : []
@@ -727,6 +732,7 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
           return;
         }
         addAppointment(appointment);
+        onCreated?.(appointment);
       }
     } finally {
       setSaving(false);
@@ -783,7 +789,10 @@ export default function AppointmentForm({ onClose }: AppointmentFormProps) {
         return;
       }
       if (existingAppt) updateAppointment(existingAppt.id, appointment);
-      else addAppointment(appointment);
+      else {
+        addAppointment(appointment);
+        onCreated?.(appointment);
+      }
     } finally {
       setSaving(false);
     }

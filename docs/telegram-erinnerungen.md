@@ -17,10 +17,23 @@ zählt die **Abfahrt** (Beginn − Anfahrt) statt des Beginns.
   (`telegram_reminders_sent`). Fällt ein Cron-Lauf aus, wird bis zu 15 Minuten
   nachgeschickt, aber nie nach Beginn bzw. Abfahrt.
 
+## Tägliche Nachrichten
+
+Beide laufen über denselben Cron-Aufruf, gehen an alle Personen mit eingeschaltetem Telegram und
+sind unabhängig vom Schalter „Erinnerung vor Terminen“. Fällt der Cron aus, wird bis zu 60 Minuten
+nachgeschickt. `telegram_messages_sent` verhindert doppelte Nachrichten.
+
+- **Morgenübersicht** (`families.telegram_digest_time`, Standard aus): alle Termine der Familie an
+  diesem Tag, Jahrestage und Ferien, die eigenen und noch nicht verteilten Todos (fällig oder
+  überfällig) sowie Mittag- und Abendessen.
+- **Ablaufende Gutscheine** (`families.telegram_voucher_reminders`, Standard an): genau 60 und
+  14 Tage vor Ablauf um 10 Uhr an die Beschenkten. Hat davon niemand Telegram, an alle
+  eingerichteten Personen. Eingelöste Gutscheine sind ausgenommen.
+
 ## Einrichtung
 
-1. **Migrationen** `supabase/migrations/031_telegram_reminders.sql` und
-   `032_appointment_reminders.sql` ausführen.
+1. **Migrationen** `supabase/migrations/031_telegram_reminders.sql`,
+   `032_appointment_reminders.sql` und `036_gift_ideas_voucher_plan_digest.sql` ausführen.
 2. **Server-Variablen** (Vercel → Settings → Environment Variables, danach Redeploy):
    - `SUPABASE_SECRET_KEY` — Secret Key (`sb_secret_…`) des Familienplaner-Projekts.
      Bot-Tokens liegen in einer für den Browser gesperrten Tabelle; lesen/schreiben kann sie
@@ -110,6 +123,9 @@ Server auf Vercel in UTC läuft.
 | --- | --- |
 | `src/lib/telegram/reminders.ts` | Fälligkeit, Nachrichtentext, Validierung (getestet) |
 | `src/lib/telegram/run.ts` | Ein Cron-Lauf: laden, aufklappen, vormerken, senden |
+| `src/lib/telegram/digest.ts` | Text und Fälligkeit der Morgenübersicht (getestet) |
+| `src/lib/telegram/daily.ts` | Tägliche Nachrichten laden, vormerken, senden (getestet) |
+| `src/lib/vouchers/reminders.ts` | Text und Empfänger der Gutschein-Hinweise |
 | `src/lib/telegram/api.ts` | Telegram-Bot-API (`getMe`, `getUpdates`, `sendMessage`) |
 | `src/lib/telegram/actions.ts` | Server Actions für die Einstellungsseite |
 | `src/app/api/cron/telegram-reminders/route.ts` | Cron-Endpunkt |

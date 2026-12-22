@@ -8,6 +8,7 @@ import {
   normalizeVoucherInput,
   validateVoucher,
   voucherDaysLeft,
+  voucherPrefill,
   voucherStatus,
   type VoucherInput,
 } from "./logic";
@@ -24,6 +25,7 @@ const voucher = (id: string, extra: Partial<Voucher> = {}): Voucher => ({
   valid_until: null,
   notes: null,
   redeemed_on: null,
+  appointment_id: null,
   created_at: "2026-12-01T00:00:00Z",
   ...extra,
 });
@@ -111,5 +113,48 @@ describe("Eingaben", () => {
     expect(validateVoucher(input({ title: "" }))).toMatch(/wofür/);
     expect(validateVoucher(input({ recipient_ids: [] }))).toMatch(/bekommen/);
     expect(validateVoucher(input({ title: "x".repeat(201) }))).toMatch(/zu lang/);
+  });
+});
+
+describe("voucherPrefill", () => {
+  const ids = ["m1", "m2", "m3"];
+
+  it("macht aus „Wer darf mit“ die Teilnehmer, Inhaber ist die beschenkte Person", () => {
+    const v = voucher("Therme", {
+      given_by: "Oma",
+      recipient_ids: ["m2"],
+      participant_ids: ["m1", "m2"],
+      valid_until: "2027-01-15",
+      notes: "Code 123",
+    });
+    expect(voucherPrefill(v, ids)).toEqual({
+      title: "Therme",
+      notes: "🎁 Gutschein von Oma, gültig bis 15.01.2027\nCode 123",
+      ownerId: "m2",
+      isAllFamily: false,
+      participantIds: ["m1"],
+    });
+  });
+
+  it("nimmt ohne Angabe die Beschenkten", () => {
+    expect(voucherPrefill(voucher("Kino", { recipient_ids: ["m3", "weg"] }), ids)).toMatchObject({
+      notes: "🎁 Gutschein",
+      ownerId: "m3",
+      participantIds: [],
+    });
+  });
+
+  it("wird zum Familientermin, wenn alle mitdürfen", () => {
+    expect(voucherPrefill(voucher("Zoo", { recipient_ids: ["m1"], participant_ids: ids }), ids)).toMatchObject({
+      isAllFamily: true,
+      participantIds: ids,
+    });
+  });
+
+  it("Inhaber ist jemand, der mitdarf, auch wenn die beschenkte Person nicht dabei ist", () => {
+    expect(voucherPrefill(voucher("Kurs", { recipient_ids: ["m1"], participant_ids: ["m2", "m3"] }), ids)).toMatchObject({
+      ownerId: "m2",
+      participantIds: ["m3"],
+    });
   });
 });

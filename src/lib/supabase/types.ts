@@ -1,5 +1,7 @@
 export type AnniversaryKind = "birthday" | "wedding" | "relationship" | "memorial" | "other";
 
+export type GiftStatus = "idea" | "bought" | "given";
+
 export type TodoPriority = "low" | "medium" | "high" | "urgent";
 export type TodoRecurrence = "daily" | "weekly" | "monthly" | "yearly";
 
@@ -18,6 +20,10 @@ export interface Database {
           keyboard_shortcuts: Json;
           /** Vorlauf der Telegram-Erinnerung in Minuten, null = aus */
           telegram_reminder_minutes: number | null;
+          /** Uhrzeit der Telegram-Morgenübersicht "HH:MM:SS", null = aus */
+          telegram_digest_time: string | null;
+          /** Telegram-Hinweis vor Ablauf von Gutscheinen */
+          telegram_voucher_reminders: boolean;
           created_at: string;
         };
         Insert: {
@@ -28,6 +34,8 @@ export interface Database {
           meal_weekday_categories?: Json;
           keyboard_shortcuts?: Json;
           telegram_reminder_minutes?: number | null;
+          telegram_digest_time?: string | null;
+          telegram_voucher_reminders?: boolean;
           created_at?: string;
         };
         Update: {
@@ -38,6 +46,8 @@ export interface Database {
           meal_weekday_categories?: Json;
           keyboard_shortcuts?: Json;
           telegram_reminder_minutes?: number | null;
+          telegram_digest_time?: string | null;
+          telegram_voucher_reminders?: boolean;
           created_at?: string;
         };
         Relationships: [];
@@ -480,6 +490,8 @@ export interface Database {
           notes: string | null;
           /** Tag der Einlösung "YYYY-MM-DD", null = noch offen */
           redeemed_on: string | null;
+          /** Termin, an dem der Gutschein eingelöst werden soll */
+          appointment_id: string | null;
           created_at: string;
         };
         Insert: {
@@ -492,6 +504,7 @@ export interface Database {
           valid_until?: string | null;
           notes?: string | null;
           redeemed_on?: string | null;
+          appointment_id?: string | null;
           created_at?: string;
         };
         Update: {
@@ -504,7 +517,62 @@ export interface Database {
           valid_until?: string | null;
           notes?: string | null;
           redeemed_on?: string | null;
+          appointment_id?: string | null;
           created_at?: string;
+        };
+        Relationships: [];
+      };
+      gift_ideas: {
+        Row: {
+          id: string;
+          family_id: string;
+          person: string;
+          anniversary_id: string | null;
+          title: string;
+          notes: string | null;
+          status: GiftStatus;
+          given_on: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          family_id: string;
+          person: string;
+          anniversary_id?: string | null;
+          title: string;
+          notes?: string | null;
+          status?: GiftStatus;
+          given_on?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          family_id?: string;
+          person?: string;
+          anniversary_id?: string | null;
+          title?: string;
+          notes?: string | null;
+          status?: GiftStatus;
+          given_on?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      telegram_messages_sent: {
+        Row: {
+          member_id: string;
+          message_key: string;
+          sent_at: string;
+        };
+        Insert: {
+          member_id: string;
+          message_key: string;
+          sent_at?: string;
+        };
+        Update: {
+          member_id?: string;
+          message_key?: string;
+          sent_at?: string;
         };
         Relationships: [];
       };
@@ -606,6 +674,7 @@ export type AppointmentParticipant = Database["public"]["Tables"]["appointment_p
 export type Meal = Database["public"]["Tables"]["meals"]["Row"];
 export type SchoolHoliday = Database["public"]["Tables"]["school_holidays"]["Row"];
 export type Voucher = Database["public"]["Tables"]["vouchers"]["Row"];
+export type GiftIdea = Database["public"]["Tables"]["gift_ideas"]["Row"];
 export type Todo = Database["public"]["Tables"]["todos"]["Row"];
 export type TodoItem = Database["public"]["Tables"]["todo_items"]["Row"];
 

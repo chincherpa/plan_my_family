@@ -1,8 +1,9 @@
 import "server-only";
 import { getAdminClient } from "@/lib/supabase/admin";
-import type { AppointmentWithParticipants } from "@/lib/supabase/types";
+import type { AppointmentWithParticipants, Family } from "@/lib/supabase/types";
 import { expandAppointments } from "@/lib/utils/recurrence";
 import { sendMessage } from "./api";
+import { sendDigests, sendVoucherReminders } from "./daily";
 import { APP_TIME_ZONE, CATCH_UP_MINUTES, dueReminders, isValidReminderMinutes, reminderMessage } from "./reminders";
 
 export type ReminderRunResult = {
@@ -37,7 +38,7 @@ async function loadAppointments(db: Db, familyId: string, from: Date, to: Date) 
   for (let offset = 0; ; offset += PAGE) {
     const { data, error } = await db
       .from("appointments")
-      .select("*")
+      .select("*, participants:appointment_participants(*)")
       .eq("family_id", familyId)
       .or(
         `recurrence_rule.not.is.null,recurrence_parent_id.not.is.null,and(start_time.lte."${to.toISOString()}",end_time.gte."${from.toISOString()}")`
@@ -45,7 +46,7 @@ async function loadAppointments(db: Db, familyId: string, from: Date, to: Date) 
       .order("id")
       .range(offset, offset + PAGE - 1);
     if (error) throw error;
-    rows.push(...(data ?? []).map((a) => ({ ...a, participants: [] })));
+    rows.push(...((data ?? []) as unknown as AppointmentWithParticipants[]));
     if (!data || data.length < PAGE) break;
   }
   return rows;
@@ -60,7 +61,8 @@ export async function runTelegramReminders(now = new Date()): Promise<ReminderRu
   // Termine raus. Ohne Empfänger wird die Familie gleich übersprungen.
   const { data: families, error: famError } = await db
     .from("families")
-    .select("id, telegram_reminder_minutes");
+    // Alle Spalten: Fehlt eine neue noch (Migration nicht angewendet), laufen die Erinnerungen trotzdem.
+    .select("*");
   if (famError) throw famError;
 
   for (const family of families ?? []) {
@@ -138,12 +140,34 @@ export async function runTelegramReminders(now = new Date()): Promise<ReminderRu
         result.failed++;
       }
     }
+
+    // Tägliche Nachrichten zuletzt und getrennt abgesichert: Ein Fehler hier
+    // darf die Termin-Erinnerungen nicht aufhalten.
+    const daily = [
+      () =>
+        sendDigests(
+          db,
+          family as Family,
+          recipients,
+          (dayStart, dayEnd) => loadAppointments(db, family.id, dayStart, dayEnd),
+          now,
+          result
+        ),
+      () => sendVoucherReminders(db, family as Family, recipients, now, result),
+    ];
+    for (const send of daily) {
+      try {
+        await send();
+      } catch (error) {
+        console.error("Tägliche Telegram-Nachricht fehlgeschlagen.", error);
+        result.failed++;
+      }
+    }
   }
 
-  await db
-    .from("telegram_reminders_sent")
-    .delete()
-    .lt("sent_at", new Date(now.getTime() - KEEP_SENT_DAYS * 86_400_000).toISOString());
+  const keepSince = new Date(now.getTime() - KEEP_SENT_DAYS * 86_400_000).toISOString();
+  await db.from("telegram_reminders_sent").delete().lt("sent_at", keepSince);
+  await db.from("telegram_messages_sent").delete().lt("sent_at", keepSince);
 
   return result;
 }
