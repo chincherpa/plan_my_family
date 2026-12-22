@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useDataStore } from "@/lib/store/dataStore";
 import { nextDueDate, nextSortOrder } from "./logic";
 import { celebrate } from "./celebrate";
-import type { Database, Todo, TodoItem, TodoWithItems } from "@/lib/supabase/types";
+import type { Database, Todo, TodoItem, TodoRecurrence, TodoWithItems } from "@/lib/supabase/types";
 
 /**
  * Schreibzugriffe auf Todos und Unterpunkte. Jede Funktion aktualisiert nach
@@ -72,32 +72,54 @@ export async function patchTodo(id: string, updates: TodoUpdate): Promise<void> 
   useDataStore.getState().updateTodo(id, data as Todo);
 }
 
+/** Todos, die gerade abgehakt werden — ein Doppeltipp darf kein zweites Folge-Todo anlegen. */
+const completing = new Set<string>();
+
 /**
  * Hakt ein Todo ab oder öffnet es wieder. Bei einer Wiederholung entsteht beim
  * Abhaken das nächste Todo (gleiche Unterpunkte, alle offen, Frist eine
  * Periode weiter, Bearbeiter bleiben); die Wiederholung wandert dorthin, damit erneutes Öffnen und
  * Abhaken keine doppelte Folge-Aufgabe erzeugt.
+ *
+ * Das Folge-Todo wird zuerst angelegt: Scheitert das, bleibt das alte offen und
+ * behält seine Wiederholung. Andersherum ginge die Wiederholung verloren.
  */
 export async function setTodoDone(todo: TodoWithItems, done: boolean): Promise<TodoWithItems | null> {
   if (!done) {
     await patchTodo(todo.id, { is_done: false, completed_at: null });
     return null;
   }
-  await patchTodo(todo.id, {
-    is_done: true,
-    completed_at: new Date().toISOString(),
-    ...(todo.recurrence ? { recurrence: null } : {}),
-  });
-  celebrate();
-  if (!todo.recurrence) return null;
+  if (completing.has(todo.id)) return null;
+  completing.add(todo.id);
+  try {
+    const next = todo.recurrence ? await createNextTodo(todo, todo.recurrence) : null;
+    try {
+      await patchTodo(todo.id, {
+        is_done: true,
+        completed_at: new Date().toISOString(),
+        ...(next ? { recurrence: null } : {}),
+      });
+    } catch (error) {
+      // Das alte Todo ist noch offen: Folge-Todo zurücknehmen, sonst gäbe es zwei.
+      if (next) await deleteTodos([next.id]).catch(() => undefined);
+      throw error;
+    }
+    celebrate();
+    return next;
+  } finally {
+    completing.delete(todo.id);
+  }
+}
+
+function createNextTodo(todo: TodoWithItems, recurrence: TodoRecurrence): Promise<TodoWithItems> {
   return createTodo(
     {
       title: todo.title,
       assignee_id: todo.assignee_id,
       priority: todo.priority,
       notes: todo.notes,
-      recurrence: todo.recurrence,
-      due_date: nextDueDate(todo.due_date, todo.recurrence, new Date()),
+      recurrence,
+      due_date: nextDueDate(todo.due_date, recurrence, new Date()),
       due_time: todo.due_time,
     },
     [...todo.items]

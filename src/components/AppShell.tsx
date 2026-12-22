@@ -4,6 +4,7 @@ import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { Calendar, Settings, UtensilsCrossed, ListTodo, Cake, StickyNote, LayoutDashboard, Gift, Ellipsis } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { fetchAll } from "@/lib/supabase/fetchAll";
 import { useDataStore } from "@/lib/store/dataStore";
 import { useCalendarStore } from "@/lib/store/calendarStore";
 import { cn } from "@/lib/utils";
@@ -106,16 +107,27 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             .eq("family_id", familyId)
             .order("sort_order"),
           supabase.from("vehicles").select("*").eq("family_id", familyId),
-          supabase
-            .from("appointments")
-            .select("*, participants:appointment_participants(*)")
-            .eq("family_id", familyId),
-          supabase.from("meals").select("*").eq("family_id", familyId),
-          supabase
-            .from("todos")
-            .select("*, items:todo_items(*)")
-            .eq("family_id", familyId)
-            .order("created_at"),
+          // Diese Tabellen wachsen mit der Zeit über das Zeilenlimit der API hinaus
+          fetchAll((from, to) =>
+            supabase
+              .from("appointments")
+              .select("*, participants:appointment_participants(*)")
+              .eq("family_id", familyId)
+              .order("id")
+              .range(from, to)
+          ),
+          fetchAll((from, to) =>
+            supabase.from("meals").select("*").eq("family_id", familyId).order("id").range(from, to)
+          ),
+          fetchAll((from, to) =>
+            supabase
+              .from("todos")
+              .select("*, items:todo_items(*)")
+              .eq("family_id", familyId)
+              .order("created_at")
+              .order("id")
+              .range(from, to)
+          ),
           supabase.from("school_holidays").select("*").eq("family_id", familyId),
         ]);
 

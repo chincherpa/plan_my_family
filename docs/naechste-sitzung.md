@@ -201,7 +201,7 @@ gegenprüfen, bevor darauf gebaut wird.
 
 - Keine Schreibaktion auf der Live-DB ohne ausdrückliche Bestätigung des Nutzers.
   Das gilt für die Migrationen 019 und 020.
-- Supabase-Projekt des Planers: „family planner Project", Ref `gciyahpatcawiyhbwvkq`.
+- Supabase-Projekt des Planers: „familienplaner", Ref `qjkbixbrjbhqugmqprsx`.
   Das Projekt „app_recorder" nicht anfassen.
 - Keine Commits direkt auf master, Änderungen über Branch und PR.
 - Attribution in Commits wie gehabt, PR-Beschreibungen mit dem Claude-Code-Footer.
