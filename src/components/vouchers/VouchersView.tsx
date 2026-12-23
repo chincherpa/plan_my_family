@@ -1,8 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
-import { Check, Gift, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
-import type { FamilyMember, Voucher } from "@/lib/supabase/types";
-import { createClient } from "@/lib/supabase/client";
+import { useState } from "react";
+import Link from "next/link";
+import { CalendarDays, CalendarPlus, Check, Gift, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
+import type { AppointmentWithParticipants, FamilyMember, Voucher } from "@/lib/supabase/types";
+import { useLiveTable } from "@/lib/supabase/useLiveTable";
+import { useCalendarStore } from "@/lib/store/calendarStore";
 import { useDataStore } from "@/lib/store/dataStore";
 import { useNow } from "@/lib/useNow";
 import { createVoucher, deleteVoucher, listVouchers, patchVoucher } from "@/lib/vouchers/actions";
@@ -17,6 +19,7 @@ import {
   normalizeVoucherInput,
   validateVoucher,
   voucherDaysLeft,
+  voucherPrefill,
   type VoucherStatus,
 } from "@/lib/vouchers/logic";
 import { cn, hexToRgba, localDateStr } from "@/lib/utils";
@@ -24,10 +27,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import AppointmentForm from "@/components/appointments/AppointmentForm";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import LinkifiedText from "@/components/ui/linkified-text";
-
-const REFETCH_DEBOUNCE_MS = 250;
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Etwas ist schiefgelaufen.");
 
@@ -35,50 +37,14 @@ const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Etwas ist s
 export default function VouchersView() {
   const members = useDataStore((s) => s.members);
   const now = useNow();
-  const [vouchers, setVouchers] = useState<Voucher[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const appointments = useDataStore((s) => s.appointments);
+  const { isFormOpen, openForm, closeForm } = useCalendarStore();
+  const { rows: vouchers, loaded, error: loadError, upsert, remove } = useLiveTable("vouchers", listVouchers);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editing, setEditing] = useState<Voucher | "new" | null>(null);
-
-  // Wie bei den Notizen lädt die Seite ihre Daten selbst, mit eigenem Kanal.
-  useEffect(() => {
-    let isMounted = true;
-    let version = 0;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    async function load() {
-      const request = ++version;
-      try {
-        const data = await listVouchers();
-        if (!isMounted || request !== version) return;
-        setVouchers(data);
-        setLoadError(null);
-        setLoaded(true);
-      } catch (e) {
-        if (isMounted && request === version) setLoadError(messageOf(e));
-      }
-    }
-    load();
-
-    const supabase = createClient();
-    const channel = supabase
-      .channel("vouchers")
-      .on("postgres_changes", { event: "*", schema: "public", table: "vouchers" }, () => {
-        clearTimeout(timer);
-        timer = setTimeout(load, REFETCH_DEBOUNCE_MS);
-      })
-      .subscribe();
-
-    return () => {
-      isMounted = false;
-      clearTimeout(timer);
-      supabase.removeChannel(channel);
-    };
-  }, []);
-
-  const upsert = (saved: Voucher) => setVouchers((list) => [...list.filter((v) => v.id !== saved.id), saved]);
+  /** Gutschein, für den gerade ein Termin angelegt wird */
+  const [planning, setPlanning] = useState<Voucher | null>(null);
 
   async function setRedeemed(voucher: Voucher, redeemed: boolean) {
     setBusyId(voucher.id);
@@ -89,6 +55,20 @@ export default function VouchersView() {
       setActionError(messageOf(e));
     } finally {
       setBusyId(null);
+    }
+  }
+
+  function plan(voucher: Voucher) {
+    setPlanning(voucher);
+    openForm({ prefill: voucherPrefill(voucher, members.map((m) => m.id)) });
+  }
+
+  async function linkAppointment(voucher: Voucher, appointmentId: string) {
+    setActionError(null);
+    try {
+      upsert(await patchVoucher(voucher.id, { appointment_id: appointmentId }));
+    } catch {
+      setActionError("Der Termin ist angelegt, konnte aber nicht mit dem Gutschein verknüpft werden.");
     }
   }
 
@@ -145,6 +125,8 @@ export default function VouchersView() {
                     busy={busyId === v.id}
                     onEdit={() => setEditing(v)}
                     onRedeem={(redeemed) => setRedeemed(v, redeemed)}
+                    planned={appointments.find((a) => a.id === v.appointment_id && !a.is_deleted) ?? null}
+                    onPlan={() => plan(v)}
                   />
                 ))}
               </div>
@@ -165,13 +147,23 @@ export default function VouchersView() {
                 setEditing(null);
               }}
               onDeleted={(id) => {
-                setVouchers((list) => list.filter((v) => v.id !== id));
+                remove(id);
                 setEditing(null);
               }}
             />
           )}
         </DialogContent>
       </Dialog>
+
+      {isFormOpen && (
+        <AppointmentForm
+          onClose={() => {
+            closeForm();
+            setPlanning(null);
+          }}
+          onCreated={(appointment) => planning && linkAppointment(planning, appointment.id)}
+        />
+      )}
     </div>
   );
 }
@@ -184,6 +176,8 @@ function VoucherCard({
   busy,
   onEdit,
   onRedeem,
+  planned,
+  onPlan,
 }: {
   voucher: Voucher;
   status: VoucherStatus;
@@ -192,7 +186,11 @@ function VoucherCard({
   busy: boolean;
   onEdit: () => void;
   onRedeem: (redeemed: boolean) => void;
+  /** Termin, an dem der Gutschein eingelöst werden soll */
+  planned: AppointmentWithParticipants | null;
+  onPlan: () => void;
 }) {
+  const plannedDay = planned ? localDateStr(new Date(planned.start_time)) : null;
   const daysLeft = formatDaysLeft(voucherDaysLeft(voucher, today));
   const closed = status === "redeemed" || status === "expired";
   return (
@@ -230,6 +228,23 @@ function VoucherCard({
             </span>
           )}
         </dd>
+        {plannedDay && status !== "redeemed" && (
+          <>
+            <dt className="text-[var(--muted-foreground)]">Geplant</dt>
+            <dd>
+              <Link
+                href={`/calendar?day=${plannedDay}`}
+                className="inline-flex items-center gap-1 text-[var(--primary)] hover:underline"
+              >
+                <CalendarDays className="h-3.5 w-3.5" />
+                {formatVoucherDate(plannedDay)}
+              </Link>
+              {voucher.valid_until && plannedDay > voucher.valid_until && (
+                <span className="ml-1.5 font-semibold text-[var(--destructive)]">nach Ablauf</span>
+              )}
+            </dd>
+          </>
+        )}
         {voucher.redeemed_on && (
           <>
             <dt className="text-[var(--muted-foreground)]">Eingelöst</dt>
@@ -244,16 +259,18 @@ function VoucherCard({
         </p>
       )}
 
-      <Button
-        variant="outline"
-        size="sm"
-        className="mt-auto self-start"
-        disabled={busy}
-        onClick={() => onRedeem(!voucher.redeemed_on)}
-      >
-        {voucher.redeemed_on ? <Undo2 className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}
-        {voucher.redeemed_on ? "Doch nicht eingelöst" : "Eingelöst"}
-      </Button>
+      <div className="mt-auto flex flex-wrap gap-2">
+        {!closed && !planned && (
+          <Button variant="outline" size="sm" disabled={busy} onClick={onPlan}>
+            <CalendarPlus className="h-3.5 w-3.5" />
+            Einplanen
+          </Button>
+        )}
+        <Button variant="outline" size="sm" disabled={busy} onClick={() => onRedeem(!voucher.redeemed_on)}>
+          {voucher.redeemed_on ? <Undo2 className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}
+          {voucher.redeemed_on ? "Doch nicht eingelöst" : "Eingelöst"}
+        </Button>
+      </div>
     </article>
   );
 }

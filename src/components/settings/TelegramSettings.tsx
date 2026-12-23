@@ -1,13 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, Send, BellRing } from "lucide-react";
+import { ChevronLeft, Send, BellRing, Gift, Sun } from "lucide-react";
 import { useDataStore } from "@/lib/store/dataStore";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import type { FamilyMember } from "@/lib/supabase/types";
+import type { Database, FamilyMember } from "@/lib/supabase/types";
 import {
   detectTelegramChat,
   getTelegramStatus,
@@ -16,6 +16,7 @@ import {
   sendTelegramTest,
   type TelegramMemberStatus,
 } from "@/lib/telegram/actions";
+import { formatDueTime } from "@/lib/todos/logic";
 import { MAX_REMINDER_MINUTES, MIN_REMINDER_MINUTES, isValidReminderMinutes } from "@/lib/telegram/reminders";
 
 const card = "p-4 rounded-xl border border-[var(--border)] bg-[var(--card)]";
@@ -109,6 +110,94 @@ function LeadTimeCard() {
           {savedHint && <span className="text-[var(--muted-foreground)]">· gespeichert</span>}
         </div>
       )}
+      {error && <p className="text-sm text-[var(--destructive)]">{error}</p>}
+    </div>
+  );
+}
+
+/** Tägliche Nachrichten: Morgenübersicht und ablaufende Gutscheine (Migration 036). */
+function DailyCard() {
+  const { family, setFamily } = useDataStore();
+  const digestTime = formatDueTime(family?.telegram_digest_time);
+  const vouchersOn = family?.telegram_voucher_reminders === true;
+  const [error, setError] = useState<string | null>(null);
+
+  async function persist(
+    updates: Pick<
+      Database["public"]["Tables"]["families"]["Update"],
+      "telegram_digest_time" | "telegram_voucher_reminders"
+    >
+  ) {
+    if (!family) return;
+    setError(null);
+    const { data, error: updateError } = await createClient()
+      .from("families")
+      .update(updates)
+      .eq("id", family.id)
+      .select("id");
+    if (updateError || !data?.length) {
+      console.error("Telegram-Einstellung konnte nicht gespeichert werden.", updateError);
+      setError("Konnte nicht gespeichert werden.");
+      return;
+    }
+    const latest = useDataStore.getState().family;
+    if (latest) setFamily({ ...latest, ...updates });
+  }
+
+  const icon = "w-10 h-10 rounded-full bg-[var(--primary)]/10 flex items-center justify-center shrink-0 text-[var(--primary)]";
+  return (
+    <div className={`${card} space-y-4`}>
+      <div className="flex items-center gap-3">
+        <div className={icon}>
+          <Sun className="w-5 h-5" />
+        </div>
+        <label htmlFor="telegram-digest" className="min-w-0 flex-1 cursor-pointer">
+          <p className="font-medium">Morgenübersicht</p>
+          <p className="text-sm text-[var(--muted-foreground)]">
+            Einmal am Tag: alle Termine der Familie, eigene und noch nicht verteilte fällige Todos und das Essen.
+          </p>
+        </label>
+        <Switch
+          id="telegram-digest"
+          checked={digestTime !== null}
+          disabled={!family}
+          onCheckedChange={(on) => void persist({ telegram_digest_time: on ? "07:00" : null })}
+        />
+      </div>
+      {digestTime !== null && (
+        <div className="flex items-center gap-2 text-sm sm:pl-13">
+          <Input
+            key={digestTime}
+            type="time"
+            className="w-32"
+            defaultValue={digestTime}
+            onBlur={(e) => {
+              const value = e.target.value;
+              if (value && value !== digestTime) void persist({ telegram_digest_time: value });
+            }}
+            aria-label="Uhrzeit der Morgenübersicht"
+          />
+          <span className="text-[var(--muted-foreground)]">Uhr</span>
+        </div>
+      )}
+      <div className="flex items-center gap-3">
+        <div className={icon}>
+          <Gift className="w-5 h-5" />
+        </div>
+        <label htmlFor="telegram-vouchers" className="min-w-0 flex-1 cursor-pointer">
+          <p className="font-medium">Ablaufende Gutscheine</p>
+          <p className="text-sm text-[var(--muted-foreground)]">
+            60 und 14 Tage vor Ablauf um 10 Uhr an die Beschenkten. Hat davon niemand Telegram, an alle hier
+            eingerichteten Personen.
+          </p>
+        </label>
+        <Switch
+          id="telegram-vouchers"
+          checked={vouchersOn}
+          disabled={!family}
+          onCheckedChange={(on) => void persist({ telegram_voucher_reminders: on })}
+        />
+      </div>
       {error && <p className="text-sm text-[var(--destructive)]">{error}</p>}
     </div>
   );
@@ -295,6 +384,7 @@ export default function TelegramSettings() {
         </div>
 
         <LeadTimeCard />
+        <DailyCard />
 
         <div className="space-y-1 text-sm text-[var(--muted-foreground)]">
           <p>So geht&apos;s pro Person:</p>

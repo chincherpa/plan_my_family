@@ -58,6 +58,9 @@ import {
   eventEmoji,
 } from "@/components/calendar/model";
 import { StudyChips } from "@/components/calendar/DayParts";
+import { useLiveTable } from "@/lib/supabase/useLiveTable";
+import { listVouchers } from "@/lib/vouchers/actions";
+import { formatDaysLeft, groupVouchers, voucherDaysLeft } from "@/lib/vouchers/logic";
 
 const IMPORTANT_HINT = "Wichtig";
 /** Neutral grey for appointments that are already over */
@@ -128,6 +131,9 @@ export default function DashboardView() {
   const events = dayData.banner.filter((occ) => occ.appointment.is_event);
   const study = dayData.study.filter((b) => b.daysLeft > 0);
   const holidays = holidaysOn(dayKey, schoolHolidays);
+  // Bald ablaufende Gutscheine, nur in der Ansicht „heute“. Ladefehler zeigt die Gutschein-Seite.
+  const { rows: vouchers } = useLiveTable("vouchers", listVouchers);
+  const expiring = isToday ? (groupVouchers(vouchers, now).find((g) => g.status === "soon")?.vouchers ?? []) : [];
   const meal = meals.find((m) => m.date === dayKey);
   // Alle offenen Todos; oben die fälligen (Frist an diesem Tag, heute auch alles
   // Überfällige), darunter der Rest wie auf der Todo-Seite sortiert/gruppiert.
@@ -270,7 +276,7 @@ export default function DashboardView() {
           </Link>
         </header>
 
-        {(holidays.length > 0 || events.length > 0 || study.length > 0) && (
+        {(holidays.length > 0 || events.length > 0 || study.length > 0 || expiring.length > 0) && (
           <div className="mt-3 flex flex-wrap gap-1.5">
             {holidays.map((h) => (
               <span
@@ -305,6 +311,17 @@ export default function DashboardView() {
               );
             })}
             <StudyChips beams={study} onOpen={open} />
+            {expiring.map((v) => (
+              <Link
+                key={v.id}
+                href="/vouchers"
+                title={`Gutschein „${v.title}“ läuft bald ab`}
+                className="flex min-w-0 items-center gap-1 rounded-full border border-amber-500/60 bg-amber-500/10 px-3 py-1 text-xs font-medium hover:bg-amber-500/20"
+              >
+                <span className="truncate">🎁 {v.title}</span>
+                <span className="shrink-0">· {formatDaysLeft(voucherDaysLeft(v, now))}</span>
+              </Link>
+            ))}
           </div>
         )}
 

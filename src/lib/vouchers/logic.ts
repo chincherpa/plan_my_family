@@ -1,4 +1,5 @@
 import { localDateStr } from "@/lib/utils";
+import type { AppointmentPrefill } from "@/lib/store/calendarStore";
 import { parseLocalDate } from "@/lib/todos/logic";
 import type { Voucher } from "@/lib/supabase/types";
 
@@ -122,4 +123,28 @@ export function validateVoucher(input: VoucherInput): string | null {
     return `Die Notizen sind zu lang (maximal ${VOUCHER_NOTES_MAX} Zeichen).`;
   if (input.recipient_ids.length === 0) return "Bitte auswählen, wer den Gutschein bekommen hat.";
   return null;
+}
+
+/**
+ * Neuer Termin aus einem Gutschein. Dabei sind alle, die mitdürfen, sonst die
+ * Beschenkten; Inhaber ist nach Möglichkeit eine beschenkte Person.
+ */
+export function voucherPrefill(voucher: Voucher, memberIds: string[]): AppointmentPrefill {
+  const known = (ids: string[]) => memberIds.filter((id) => ids.includes(id));
+  const recipients = known(voucher.recipient_ids);
+  const participants = known(voucher.participant_ids);
+  const going = participants.length > 0 ? participants : recipients;
+  const isAllFamily = memberIds.length > 1 && going.length === memberIds.length;
+  const ownerId = recipients.find((id) => going.includes(id)) ?? going[0] ?? null;
+  const source = [
+    voucher.given_by ? `Gutschein von ${voucher.given_by}` : "Gutschein",
+    voucher.valid_until && `gültig bis ${formatVoucherDate(voucher.valid_until)}`,
+  ];
+  return {
+    title: voucher.title,
+    notes: [`🎁 ${source.filter(Boolean).join(", ")}`, voucher.notes].filter(Boolean).join("\n"),
+    ownerId,
+    isAllFamily,
+    participantIds: isAllFamily ? going : going.filter((id) => id !== ownerId),
+  };
 }

@@ -25,6 +25,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import GiftIdeas, { AnniversaryGiftIdeas, type GiftIdeasState } from "@/components/gifts/GiftIdeas";
+import { listGiftIdeas } from "@/lib/gifts/actions";
+import { openIdeaCounts } from "@/lib/gifts/logic";
+import { useLiveTable } from "@/lib/supabase/useLiveTable";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 
 /** Wie weit "Demnächst" in die Zukunft schaut */
@@ -37,6 +41,9 @@ export default function AnniversariesView() {
   const [filter, setFilter] = useState<KindFilter>("all");
   const [editing, setEditing] = useState<Anniversary | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+  const [tab, setTab] = useState<"dates" | "gifts">("dates");
+  const gifts = useLiveTable("gift_ideas", listGiftIdeas);
+  const ideaCounts = openIdeaCounts(gifts.rows);
 
   // Bei jedem Rendern neu: die Seite läuft auch auf dem Wandtablet über Mitternacht.
   const today = startOfDay(new Date());
@@ -74,14 +81,43 @@ export default function AnniversariesView() {
               Geburtstage, Hochzeitstage &amp; Co. — erscheinen automatisch im Kalender.
             </p>
           </div>
-          <Button onClick={() => setIsCreating(true)} className="gap-2 shrink-0">
-            <Plus className="w-4 h-4" />
-            <span className="hidden sm:inline">Jahrestag</span>
-            <span className="sm:hidden">Neu</span>
-          </Button>
+          {tab === "dates" && (
+            <Button onClick={() => setIsCreating(true)} className="gap-2 shrink-0">
+              <Plus className="w-4 h-4" />
+              <span className="hidden sm:inline">Jahrestag</span>
+              <span className="sm:hidden">Neu</span>
+            </Button>
+          )}
         </div>
 
-        {all.length > 0 && (
+        <div role="tablist" className="flex w-fit rounded-lg border border-[var(--border)] p-0.5">
+          {(
+            [
+              ["dates", "Termine"],
+              ["gifts", "Geschenkideen"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className={cn(
+                "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                tab === id
+                  ? "bg-[var(--primary)] text-[var(--primary-foreground)]"
+                  : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {tab === "gifts" && <GiftIdeas gifts={gifts} upcoming={all} />}
+
+        {tab === "dates" && all.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             <FilterChip active={filter === "all"} onClick={() => setFilter("all")}>
               Alle · {all.length}
@@ -94,7 +130,7 @@ export default function AnniversariesView() {
           </div>
         )}
 
-        {isLoading ? (
+        {tab === "gifts" ? null : isLoading ? (
           <p className="text-sm text-[var(--muted-foreground)] py-8 text-center">Lädt …</p>
         ) : all.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[var(--border)] p-8 text-center space-y-3">
@@ -122,7 +158,12 @@ export default function AnniversariesView() {
               ) : (
                 <div className="grid gap-2 sm:grid-cols-2">
                   {soon.map((u) => (
-                    <SoonCard key={u.anniversary.appointment.id} item={u} onOpen={() => setEditing(u.anniversary)} />
+                    <SoonCard
+                      key={u.anniversary.appointment.id}
+                      item={u}
+                      ideas={ideaCounts.get(u.anniversary.appointment.id) ?? 0}
+                      onOpen={() => setEditing(u.anniversary)}
+                    />
                   ))}
                 </div>
               )}
@@ -161,6 +202,7 @@ export default function AnniversariesView() {
             <AnniversaryForm
               key={editing?.appointment.id ?? "new"}
               existing={editing}
+              gifts={gifts}
               onDone={() => {
                 setEditing(null);
                 setIsCreating(false);
@@ -202,7 +244,7 @@ function countText(u: UpcomingAnniversary): string | null {
   return u.count != null ? ANNIVERSARY_KINDS[u.anniversary.kind].countLabel(u.count) : null;
 }
 
-function SoonCard({ item, onOpen }: { item: UpcomingAnniversary; onOpen: () => void }) {
+function SoonCard({ item, ideas, onOpen }: { item: UpcomingAnniversary; ideas: number; onOpen: () => void }) {
   const a = item.anniversary;
   const isToday = item.daysUntil === 0;
   const count = countText(item);
@@ -222,6 +264,7 @@ function SoonCard({ item, onOpen }: { item: UpcomingAnniversary; onOpen: () => v
         <p className="text-xs text-[var(--muted-foreground)]">
           {item.date.toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "long" })}
           {count && <> · {count}</>}
+          {ideas > 0 && <> · 🎁 {ideas === 1 ? "1 Idee" : `${ideas} Ideen`}</>}
         </p>
       </div>
       <span
@@ -264,7 +307,15 @@ function Row({ item, onOpen }: { item: UpcomingAnniversary; onOpen: () => void }
   );
 }
 
-function AnniversaryForm({ existing, onDone }: { existing: Anniversary | null; onDone: () => void }) {
+function AnniversaryForm({
+  existing,
+  gifts,
+  onDone,
+}: {
+  existing: Anniversary | null;
+  gifts: GiftIdeasState;
+  onDone: () => void;
+}) {
   const { family, addAppointment, updateAppointment, removeAppointment, appointments } = useDataStore();
   const [kind, setKind] = useState<AnniversaryKind>(existing?.kind ?? "birthday");
   const [title, setTitle] = useState(existing?.title ?? "");
@@ -443,6 +494,8 @@ function AnniversaryForm({ existing, onDone }: { existing: Anniversary | null; o
             className="w-full rounded-md border border-[var(--input)] bg-transparent px-3 py-2 text-sm resize-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
           />
         </div>
+
+        {existing && kind !== "memorial" && <AnniversaryGiftIdeas gifts={gifts} anniversary={existing} />}
 
         {next && (
           <Link

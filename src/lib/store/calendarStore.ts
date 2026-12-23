@@ -2,6 +2,16 @@ import { create } from "zustand";
 
 export type CalendarView = "week" | "day";
 
+/** Vorbelegung für einen neuen Termin, z. B. aus einem Gutschein. */
+export interface AppointmentPrefill {
+  title: string;
+  notes: string;
+  ownerId: string | null;
+  isAllFamily: boolean;
+  /** Ohne den Inhaber, außer bei „Alle“ */
+  participantIds: string[];
+}
+
 interface CalendarState {
   view: CalendarView;
   focusedDate: Date;
@@ -11,6 +21,7 @@ interface CalendarState {
   formMemberId: string | null;
   /** Start of the clicked occurrence — needed for "edit only this occurrence" */
   formOccurrenceStart: Date | null;
+  formPrefill: AppointmentPrefill | null;
   startHour: number;
   endHour: number;
 
@@ -24,6 +35,7 @@ interface CalendarState {
     memberId?: string;
     appointmentId?: string;
     occurrenceStart?: Date;
+    prefill?: AppointmentPrefill;
   }) => void;
   closeForm: () => void;
   setTimeRange: (startHour: number, endHour: number) => void;
@@ -37,6 +49,7 @@ export const useCalendarStore = create<CalendarState>((set, get) => ({
   formInitialDate: null,
   formMemberId: null,
   formOccurrenceStart: null,
+  formPrefill: null,
   startHour: 0,
   endHour: 24,
 
@@ -73,6 +86,7 @@ export const useCalendarStore = create<CalendarState>((set, get) => ({
       formInitialDate: opts?.date ?? null,
       formMemberId: opts?.memberId ?? null,
       formOccurrenceStart: opts?.occurrenceStart ?? null,
+      formPrefill: opts?.prefill ?? null,
       selectedAppointmentId: opts?.appointmentId ?? null,
     }),
 
@@ -82,6 +96,7 @@ export const useCalendarStore = create<CalendarState>((set, get) => ({
       formInitialDate: null,
       formMemberId: null,
       formOccurrenceStart: null,
+      formPrefill: null,
       selectedAppointmentId: null,
     }),
 }));

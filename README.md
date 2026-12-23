@@ -34,6 +34,9 @@ Familienmitglied, plus die Spalten „Alle" (Familienausflüge) und „Ereigniss
   Übersichtsseite (demnächst anstehend, nach Monaten gruppiert, mit Alter bzw.
   Jubiläum). Sie werden als jährliche Ereignis-Serie gespeichert und erscheinen
   dadurch automatisch im Kalender.
+- **Geschenkideen** — Reiter auf der Seite Jahrestage (Migration 036): Ideen je Person mit Notiz und
+  Status (Idee, besorgt, verschenkt), verknüpft mit dem Jahrestag oder für eine frei eingetragene
+  Person. Im Dialog eines Jahrestags lassen sich Ideen direkt ergänzen.
 - **Essensplanung** — Mittag- und Abendessen pro Tag als freier Text oder aus der Rezepte-App.
   Pro Wochentag lässt sich in den Einstellungen eine Kategorie festlegen (z. B. Montag = Pasta);
   beim Planen werden dann zuerst nur Gerichte dieser Kategorie angeboten, ein Schalter zeigt alle.
@@ -45,7 +48,9 @@ Familienmitglied, plus die Spalten „Alle" (Familienausflüge) und „Ereigniss
   gesperrt; der private Bereich sperrt sich beim Verlassen der Seite und nach 5 Minuten ohne Eingabe.
 - **Gutscheine** — Seite `/vouchers` (Taste `6`, auf dem Handy unter „Mehr“): wofür, geschenkt von,
   bekommen von, wer darf mit, gültig bis und Notizen (Migration 035). Gruppiert nach „Läuft bald ab“
-  (60 Tage), gültig, abgelaufen und eingelöst.
+  (60 Tage), gültig, abgelaufen und eingelöst. Bald ablaufende stehen auch auf dem Dashboard.
+  „Einplanen“ öffnet einen neuen Termin mit den Personen, die mitdürfen, und verknüpft ihn mit dem
+  Gutschein (Migration 036).
 - **Todos** — eigene Seite (`/todos`, Taste `L`), gebaut gegen den Mental Load (Migration 027):
   - **Schnelleingabe** mit Kurzschreibweisen: `Turnbeutel packen @Lena morgen 7:30 !!` setzt
     Bearbeiter, Frist, Uhrzeit und Priorität; `wöchentlich`/`monatlich` … macht daraus eine Wiederholung.
@@ -73,7 +78,9 @@ Familienmitglied, plus die Spalten „Alle" (Familienausflüge) und „Ereigniss
 - **Telegram-Erinnerungen** — eine einstellbare Zahl Minuten vor Beginn (bzw. vor der Abfahrt,
   wenn eine Anfahrt eingetragen ist) bekommt der Hauptteilnehmer eine Telegram-Nachricht. Pro
   Person ein eigener Bot-Token in den Einstellungen (Migration 031), Versand über einen minütlichen
-  Cron-Aufruf, siehe [docs/telegram-erinnerungen.md](docs/telegram-erinnerungen.md).
+  Cron-Aufruf, siehe [docs/telegram-erinnerungen.md](docs/telegram-erinnerungen.md). Dazu auf Wunsch
+  eine **Morgenübersicht** (Termine, fällige Todos, Essen) und Hinweise 60 und 14 Tage vor Ablauf eines
+  Gutscheins (Migration 036).
 - **Erinnerungen** — Schalter „Erinnerung“ im Termin-Dialog: nur Titel, Person, Datum und Uhrzeit;
   die Telegram-Nachricht kommt genau zu diesem Zeitpunkt. Termine und Erinnerungen haben einen
   Schalter „Telegram“ (Standard an), um die Benachrichtigung einzeln abzuschalten (Migration 032).
