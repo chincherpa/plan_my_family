@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import { safeLocalStorage } from "@/lib/store/safeStorage";
 import type { TodoGroupBy, TodoSort } from "@/lib/todos/logic";
 
 /**
@@ -21,31 +22,6 @@ interface TodoViewState {
   setGroupCollapsed: (groupId: string, collapsed: boolean) => void;
 }
 
-/** localStorage kann fehlen oder werfen (privater Modus, gesperrte Website-Daten). */
-const safeStorage = createJSONStorage(() => ({
-  getItem: (name: string) => {
-    try {
-      return localStorage.getItem(name);
-    } catch {
-      return null;
-    }
-  },
-  setItem: (name: string, value: string) => {
-    try {
-      localStorage.setItem(name, value);
-    } catch {
-      // nicht speicherbar — Einstellung gilt dann nur bis zum Neuladen
-    }
-  },
-  removeItem: (name: string) => {
-    try {
-      localStorage.removeItem(name);
-    } catch {
-      // ignorieren
-    }
-  },
-}));
-
 export const useTodoViewStore = create<TodoViewState>()(
   persist(
     (set) => ({
@@ -66,7 +42,7 @@ export const useTodoViewStore = create<TodoViewState>()(
     }),
     {
       name: "todo-view",
-      storage: safeStorage,
+      storage: createJSONStorage(() => safeLocalStorage),
       partialize: ({ sort, groupingEnabled, groupBy, confettiEnabled, collapsedGroups }) => ({
         sort,
         groupingEnabled,

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Users, Car, UtensilsCrossed, FileUp, ArrowRight, TreePalm, Keyboard, Send } from "lucide-react";
 import CalendarDisplaySettings from "@/components/settings/CalendarDisplaySettings";
+import NavigationSettings from "@/components/settings/NavigationSettings";
 import ThemeSettings from "@/components/settings/ThemeSettings";
 import MealWeekdaySettings from "@/components/settings/MealWeekdaySettings";
 import NotesPinSettings from "@/components/settings/NotesPinSettings";
@@ -46,6 +47,8 @@ export default function SettingsPage() {
       </Link>
 
       <ThemeSettings />
+
+      <NavigationSettings />
 
       <CalendarDisplaySettings />
 

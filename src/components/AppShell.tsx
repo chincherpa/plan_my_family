@@ -1,8 +1,8 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
-import { Calendar, Settings, UtensilsCrossed, ListTodo, Cake, StickyNote, LayoutDashboard, Gift, Ellipsis } from "lucide-react";
+import { Calendar, Ellipsis } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAll } from "@/lib/supabase/fetchAll";
 import { useDataStore } from "@/lib/store/dataStore";
@@ -13,7 +13,9 @@ import ThemeToggle, { toggleTheme } from "@/components/ThemeToggle";
 import ShortcutHelpDialog from "@/components/shortcuts/ShortcutHelpDialog";
 import VoiceAppointment from "@/components/voice/VoiceAppointment";
 import { useKeymap, useShortcut, useShortcutListener } from "@/lib/shortcuts/useShortcuts";
-import { withShortcutHint, type ShortcutActionId } from "@/lib/shortcuts/keymap";
+import { withShortcutHint } from "@/lib/shortcuts/keymap";
+import { splitPhoneNav, visibleNavLinks } from "@/lib/navigation";
+import { useNavStore } from "@/lib/store/navStore";
 import { useShortcutStore } from "@/lib/store/shortcutStore";
 import { useTodoViewStore } from "@/lib/store/todoViewStore";
 import { listRecipes } from "@/lib/recipes/actions";
@@ -28,8 +30,6 @@ import type {
 } from "@/lib/supabase/types";
 
 const REFETCH_DEBOUNCE_MS = 250;
-/** Auf dem Handy hinter „Mehr“ — acht Einträge passen nicht lesbar in die Leiste. */
-const PHONE_MORE_HREFS = ["/vouchers", "/settings"];
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -38,6 +38,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   // Todo-Ansicht (Sortierung, Gruppierung) aus dem Browser laden — erst nach dem Mounten
   useEffect(() => {
     useTodoViewStore.persist.rehydrate();
+  }, []);
+
+  // Ausgeblendete Buttons vor dem Zeichnen anwenden, dann die Leiste freigeben (NAV_PENDING_SCRIPT)
+  useLayoutEffect(() => {
+    useNavStore.persist.rehydrate();
+    delete document.documentElement.dataset.navPending;
   }, []);
 
   const {
@@ -256,16 +262,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     router.push("/calendar");
   });
 
-  const links: { href: string; label: string; icon: typeof Calendar; shortcut: ShortcutActionId }[] = [
-    { href: "/", label: "Dashboard", icon: LayoutDashboard, shortcut: "goDashboard" },
-    { href: "/calendar", label: "Kalender", icon: Calendar, shortcut: "goCalendar" },
-    { href: "/todos", label: "Todos", icon: ListTodo, shortcut: "goTodos" },
-    { href: "/meals", label: "Essen", icon: UtensilsCrossed, shortcut: "goMeals" },
-    { href: "/anniversaries", label: "Jahrestage", icon: Cake, shortcut: "goAnniversaries" },
-    { href: "/notes", label: "Notizen", icon: StickyNote, shortcut: "goNotes" },
-    { href: "/vouchers", label: "Gutscheine", icon: Gift, shortcut: "goVouchers" },
-    { href: "/settings", label: "Einstellungen", icon: Settings, shortcut: "goSettings" },
-  ];
+  // Ausgeblendet wird nur der Button — Seite, Shortcut und Daten bleiben aktiv
+  const hiddenHrefs = useNavStore((s) => s.hiddenHrefs);
+  const links = visibleNavLinks(hiddenHrefs);
+  const { bar: phoneLinks, more: phoneMoreLinks } = splitPhoneNav(links);
 
   // "/" würde per startsWith auf jede Seite passen
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
@@ -277,9 +277,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         ? "text-[var(--foreground)] bg-[var(--accent)]"
         : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
     );
-
-  const phoneLinks = links.filter((l) => !PHONE_MORE_HREFS.includes(l.href));
-  const phoneMoreLinks = links.filter((l) => PHONE_MORE_HREFS.includes(l.href));
 
   // Offene Todos als Zähler am Todo-Eintrag
   const navIcon = (href: string, Icon: typeof Calendar) => (
@@ -296,11 +293,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-dvh overflow-hidden">
       {/* Side rail — tablet and up */}
-      <nav className="hidden md:flex w-20 shrink-0 flex-col items-center gap-1 border-r border-[var(--border)] bg-[var(--card)] py-4">
+      <nav data-app-nav className="hidden md:flex w-20 shrink-0 flex-col items-center gap-1 border-r border-[var(--border)] bg-[var(--card)] py-4">
         <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)]">
           <Calendar className="w-5 h-5" />
         </div>
-        {links.map(({ href, label, icon: Icon, shortcut }) => (
+        {links.map(({ href, label, shortLabel, icon: Icon, shortcut }) => (
           <Link
             key={href}
             href={href}
@@ -308,7 +305,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             className={cn(navItem(isActive(href)), "h-16 w-16")}
           >
             {navIcon(href, Icon)}
-            {label === "Einstellungen" ? "Setup" : label}
+            {shortLabel ?? label}
           </Link>
         ))}
       </nav>
@@ -323,41 +320,43 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <main className="min-h-0 flex-1 overflow-hidden">{children}</main>
 
         {/* Bottom bar — phone */}
-        <nav className="md:hidden pb-safe shrink-0 border-t border-[var(--border)] bg-[var(--card)]">
-          <div className="grid grid-cols-7 gap-0.5 px-1 py-1.5">
-            {phoneLinks.map(({ href, label, icon: Icon }) => (
+        <nav data-app-nav className="md:hidden pb-safe shrink-0 border-t border-[var(--border)] bg-[var(--card)]">
+          <div className="grid grid-flow-col auto-cols-[minmax(min-content,1fr)] gap-0.5 px-1 py-1.5">
+            {phoneLinks.map(({ href, label, shortLabel, icon: Icon }) => (
               <Link key={href} href={href} className={cn(navItem(isActive(href)), "h-14")}>
                 {navIcon(href, Icon)}
-                {label}
+                {shortLabel ?? label}
               </Link>
             ))}
-            <Popover open={moreOpen} onOpenChange={setMoreOpen}>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  className={cn(navItem(phoneMoreLinks.some((l) => isActive(l.href))), "h-14")}
-                >
-                  <Ellipsis className="h-5 w-5" />
-                  Mehr
-                </button>
-              </PopoverTrigger>
-              <PopoverContent side="top" align="end" className="w-52">
-                {phoneMoreLinks.map(({ href, label, icon: Icon }) => (
-                  <Link
-                    key={href}
-                    href={href}
-                    onClick={() => setMoreOpen(false)}
-                    className={cn(
-                      "flex items-center gap-3 rounded-md px-3 py-3 text-sm font-medium hover:bg-[var(--accent)]",
-                      isActive(href) && "bg-[var(--accent)]"
-                    )}
+            {phoneMoreLinks.length > 0 && (
+              <Popover open={moreOpen} onOpenChange={setMoreOpen}>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    className={cn(navItem(phoneMoreLinks.some((l) => isActive(l.href))), "h-14")}
                   >
-                    <Icon className="h-5 w-5" />
-                    {label}
-                  </Link>
-                ))}
-              </PopoverContent>
-            </Popover>
+                    <Ellipsis className="h-5 w-5" />
+                    Mehr
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent side="top" align="end" className="w-52">
+                  {phoneMoreLinks.map(({ href, label, icon: Icon }) => (
+                    <Link
+                      key={href}
+                      href={href}
+                      onClick={() => setMoreOpen(false)}
+                      className={cn(
+                        "flex items-center gap-3 rounded-md px-3 py-3 text-sm font-medium hover:bg-[var(--accent)]",
+                        isActive(href) && "bg-[var(--accent)]"
+                      )}
+                    >
+                      <Icon className="h-5 w-5" />
+                      {label}
+                    </Link>
+                  ))}
+                </PopoverContent>
+              </Popover>
+            )}
           </div>
         </nav>
       </div>

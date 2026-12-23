@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import AppShell from "@/components/AppShell";
+import { NAV_PENDING_SCRIPT } from "@/lib/navigation";
 import { START_PAGE_SCRIPT } from "@/lib/startPage";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -14,6 +15,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <>
       {/* Vor allem anderen: beim App-Start sofort zum Dashboard, ohne die angefragte Seite kurz zu zeigen */}
       <script dangerouslySetInnerHTML={{ __html: START_PAGE_SCRIPT }} />
+      <script dangerouslySetInnerHTML={{ __html: NAV_PENDING_SCRIPT }} />
       <AppShell>{children}</AppShell>
     </>
   );
