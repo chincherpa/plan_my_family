@@ -46,7 +46,7 @@ Familienmitglied, plus die Spalten „Alle" (Familienausflüge) und „Ereigniss
   (erziehungsberechtigte Mitglieder) in den Einstellungen. Die Datenbank prüft die PIN bei jedem
   Zugriff auf private Notizen (Migrationen 025/030), nach 5 Fehlversuchen ist sie 5 Minuten
   gesperrt; der private Bereich sperrt sich beim Verlassen der Seite und nach 5 Minuten ohne Eingabe.
-- **Gutscheine** — Seite `/vouchers` (Taste `6`, auf dem Handy unter „Mehr“): wofür, geschenkt von,
+- **Gutscheine** — Seite `/vouchers` (Taste `6`, auf dem Handy ggf. unter „Mehr“): wofür, geschenkt von,
   bekommen von, wer darf mit, gültig bis und Notizen (Migration 035). Gruppiert nach „Läuft bald ab“
   (60 Tage), gültig, abgelaufen und eingelöst. Bald ablaufende stehen auch auf dem Dashboard.
   „Einplanen“ öffnet einen neuen Termin mit den Personen, die mitdürfen, und verknüpft ihn mit dem
@@ -71,6 +71,9 @@ Familienmitglied, plus die Spalten „Alle" (Familienausflüge) und „Ereigniss
   - Suche, Notizen und „Erledigte löschen“.
   - **Dashboard**: fällige und überfällige Todos des Tages oder alle offenen, sortiert und gruppiert wie auf
     der Todo-Seite, direkt abhakbar.
+- **Navigationsleiste anpassen** — in den Einstellungen lässt sich pro Seite der Button in der Leiste
+  ausblenden (gilt für das jeweilige Gerät). Seite, Shortcut und Erinnerungen funktionieren weiter;
+  „Einstellungen“ bleibt immer sichtbar. Passt auf dem Handy alles in die Leiste, entfällt „Mehr“.
 - **Termin-Import** — Termine (auch Serien, mit Besitzer und weiteren Teilnehmern) aus einer
   CSV-Datei (Vorlage zum Download in den Einstellungen) übernehmen, oder aus einem **iCal-Link** bzw. einer
   `.ics`-Datei (z. B. Abfallkalender); vor dem Import zeigt eine Vorschau alle Termine zur Bestätigung,

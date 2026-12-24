@@ -260,3 +260,8 @@ body {
   white-space: nowrap;
   letter-spacing: normal;
 }
+
+/* Leiste erst zeigen, wenn die ausgeblendeten Buttons bekannt sind (NAV_PENDING_SCRIPT) */
+[data-nav-pending] [data-app-nav] {
+  visibility: hidden;
+}
